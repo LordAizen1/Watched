@@ -7,22 +7,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mohdk.watched.domain.stats.Stats
+import java.time.LocalDate
 import com.mohdk.watched.ui.components.ColumnChart
 import com.mohdk.watched.ui.components.EmphasisText
 import com.mohdk.watched.ui.components.EmptyState
 import com.mohdk.watched.ui.components.HorizontalBarList
 import com.mohdk.watched.ui.components.StatCard
+import com.mohdk.watched.ui.theme.InstrumentSerif
 
 @Composable
 fun StatsScreen(
@@ -85,18 +92,62 @@ private fun StatsContent(stats: Stats) {
         }
     }
 
-    if (stats.ratingBuckets.any { it.count > 0 }) {
-        Section(title = "Rating distribution") {
-            ColumnChart(
-                // Only label the whole-star bars so the 10 half-star columns stay readable.
-                data = stats.ratingBuckets.map { bucket ->
-                    val label = if (bucket.stars % 1f == 0f) bucket.stars.toInt().toString() else ""
-                    label to bucket.count
-                },
+    // Placeholder where the animated icon will go: a famous line, rotated daily.
+    QuoteCard()
+}
+
+@Composable
+private fun QuoteCard() {
+    val quote = remember { QUOTES[LocalDate.now().dayOfYear % QUOTES.size] }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "Quote of the day",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Text(
+                text = "“${quote.line}”",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = InstrumentSerif,
+                    fontStyle = FontStyle.Italic,
+                ),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            Text(
+                text = quote.source,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.End,
             )
         }
     }
 }
+
+private data class MovieQuote(val line: String, val source: String)
+
+// Short, widely known one-liners, each credited to the film or series it is from.
+private val QUOTES = listOf(
+    MovieQuote("Why so serious?", "The Dark Knight"),
+    MovieQuote("May the Force be with you.", "Star Wars"),
+    MovieQuote("I'll be back.", "The Terminator"),
+    MovieQuote("Here's looking at you, kid.", "Casablanca"),
+    MovieQuote("Winter is coming.", "Game of Thrones"),
+    MovieQuote("To infinity and beyond!", "Toy Story"),
+    MovieQuote("Just keep swimming.", "Finding Nemo"),
+    MovieQuote("This is the way.", "The Mandalorian"),
+    MovieQuote("Wakanda forever.", "Black Panther"),
+    MovieQuote("Say hello to my little friend.", "Scarface"),
+)
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
