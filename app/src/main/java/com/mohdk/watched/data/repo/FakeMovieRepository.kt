@@ -1,9 +1,10 @@
 package com.mohdk.watched.data.repo
 
+import com.mohdk.watched.data.remote.TmdbApi
+import com.mohdk.watched.data.remote.toMovie
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import java.time.LocalDate
@@ -11,12 +12,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Hardcoded repository used to bring up the architecture skeleton + navigation
- * before any database or network exists (Phase 1). Replaced by the real
- * implementation in Phase 3.
+ * Transitional repository. The library (observeLibrary/observeEntry) is still hardcoded
+ * sample data, but search() now hits live TMDB. Phase 3 replaces this with a Room-backed
+ * MovieRepositoryImpl that reads the library from the database and writes added movies.
  */
 @Singleton
-class FakeMovieRepository @Inject constructor() : MovieRepository {
+class FakeMovieRepository @Inject constructor(
+    private val tmdbApi: TmdbApi,
+) : MovieRepository {
 
     override fun observeLibrary(status: Status): Flow<List<UserMovie>> =
         flowOf(SAMPLE.filter { it.status == status })
@@ -25,9 +28,8 @@ class FakeMovieRepository @Inject constructor() : MovieRepository {
         flowOf(SAMPLE.firstOrNull { it.entryId == entryId })
 
     override suspend fun search(query: String): List<Movie> {
-        delay(300) // pretend to hit the network
         if (query.isBlank()) return emptyList()
-        return SAMPLE.map { it.movie }.filter { it.title.contains(query, ignoreCase = true) }
+        return tmdbApi.searchMovies(query).results.map { it.toMovie() }
     }
 
     private companion object {
