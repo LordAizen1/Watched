@@ -126,7 +126,7 @@ fun ProfileScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                StatCard("Watched", ui.watchedCount, Modifier.weight(1f))
+                StatCard("All time", ui.watchedCount, Modifier.weight(1f))
                 StatCard("Watchlist", ui.watchlistCount, Modifier.weight(1f))
                 StatCard("This year", ui.thisYearCount, Modifier.weight(1f))
             }
