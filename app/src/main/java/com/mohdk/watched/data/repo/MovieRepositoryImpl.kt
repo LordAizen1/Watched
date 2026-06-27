@@ -12,9 +12,13 @@ import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private const val POPULAR_TTL_MS = 30 * 60 * 1000L
 
 /**
  * The real source of truth. Search and trending hit TMDB (movies and shows together); the
@@ -27,6 +31,12 @@ class MovieRepositoryImpl @Inject constructor(
     private val snapshotDao: MovieSnapshotDao,
     private val entryDao: UserEntryDao,
 ) : MovieRepository {
+
+    // In-memory cache for the popular list, per media type. This repo is a @Singleton, so it
+    // lives for the app process and spares a network call on every Search re-entry / app resume.
+    private data class CachedPopular(val movies: List<Movie>, val fetchedAt: Long)
+    private val popularCache = mutableMapOf<MediaType, CachedPopular>()
+    private val popularMutex = Mutex()
 
     override fun observeLibrary(status: Status): Flow<List<UserMovie>> =
         entryDao.observeByStatus(status).map { rows -> rows.map { it.toUserMovie() } }
@@ -48,12 +58,19 @@ class MovieRepositoryImpl @Inject constructor(
         return response.results.map { it.toMovie(mediaType) }
     }
 
-    override suspend fun popular(mediaType: MediaType): List<Movie> {
+    override suspend fun popular(mediaType: MediaType): List<Movie> = popularMutex.withLock {
+        val cached = popularCache[mediaType]
+        val now = System.currentTimeMillis()
+        if (cached != null && now - cached.fetchedAt < POPULAR_TTL_MS) {
+            return cached.movies
+        }
         val response = when (mediaType) {
             MediaType.MOVIE -> tmdbApi.popularMovies()
             MediaType.TV -> tmdbApi.popularTv()
         }
-        return response.results.map { it.toMovie(mediaType) }
+        val movies = response.results.map { it.toMovie(mediaType) }
+        popularCache[mediaType] = CachedPopular(movies, now)
+        movies
     }
 
     override suspend fun addToLibrary(movie: Movie, status: Status) {
