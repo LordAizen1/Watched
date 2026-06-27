@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mohdk.watched.domain.model.Profile
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
 import com.mohdk.watched.ui.components.EmphasisText
@@ -53,6 +54,7 @@ import com.mohdk.watched.ui.components.FeaturedMovieCard
 import com.mohdk.watched.ui.components.GenreChip
 import com.mohdk.watched.ui.components.PageDots
 import com.mohdk.watched.ui.components.PosterCard
+import com.mohdk.watched.ui.components.ProfileAvatar
 import com.mohdk.watched.ui.components.SearchField
 import com.mohdk.watched.ui.components.SegmentedToggle
 import kotlinx.coroutines.delay
@@ -62,6 +64,7 @@ private const val AUTO_SLIDE_MS = 4_000L
 @Composable
 fun LibraryScreen(
     onMovieClick: (Long) -> Unit,
+    onProfileClick: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,7 +89,7 @@ fun LibraryScreen(
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                HomeHeader()
+                HomeHeader(profile = ui.profile, onProfileClick = onProfileClick)
                 // Local filter over the movies already on device (TMDB search is its own tab).
                 SearchField(
                     value = ui.query,
@@ -147,7 +150,10 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun HomeHeader() {
+private fun HomeHeader(
+    profile: Profile,
+    onProfileClick: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -159,27 +165,19 @@ private fun HomeHeader() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Hardcoded until the profile screen lands; then this comes from the user.
             EmphasisText(
-                text = "Kaif",
-                emphasize = "Kaif",
+                text = profile.displayName,
+                emphasize = profile.displayName,
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
         }
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "W",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
+        ProfileAvatar(
+            avatarPath = profile.avatarPath,
+            name = profile.displayName,
+            modifier = Modifier.size(44.dp),
+            onClick = onProfileClick,
+        )
     }
 }
 

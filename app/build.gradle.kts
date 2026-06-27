@@ -92,6 +92,9 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)
 
+    // Preferences (profile name + avatar)
+    implementation(libs.androidx.datastore.preferences)
+
     // Room (local DB / source of truth)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)

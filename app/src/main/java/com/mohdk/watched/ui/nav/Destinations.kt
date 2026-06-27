@@ -11,6 +11,7 @@ object Routes {
     const val SEARCH = "search"
     const val LIBRARY = "library"
     const val STATS = "stats"
+    const val PROFILE = "profile"
     const val DETAIL = "detail"
     const val DETAIL_ARG_ENTRY_ID = "entryId"
     const val DETAIL_PATTERN = "$DETAIL/{$DETAIL_ARG_ENTRY_ID}"

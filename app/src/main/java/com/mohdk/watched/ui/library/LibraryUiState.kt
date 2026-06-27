@@ -1,5 +1,6 @@
 package com.mohdk.watched.ui.library
 
+import com.mohdk.watched.domain.model.Profile
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
 
@@ -18,6 +19,7 @@ data class LibraryUiState(
     val sort: SortOrder = SortOrder.DATE_ADDED,
     val featured: List<UserMovie> = emptyList(),
     val grid: List<UserMovie> = emptyList(),
+    val profile: Profile = Profile("Kaif", null),
 ) {
     /** True when the user is filtering locally; the home sections collapse to just results. */
     val isSearching: Boolean get() = query.isNotBlank()

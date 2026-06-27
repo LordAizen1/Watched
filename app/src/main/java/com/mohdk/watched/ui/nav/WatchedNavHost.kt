@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -20,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.mohdk.watched.ui.detail.MovieDetailScreen
 import com.mohdk.watched.ui.library.LibraryScreen
+import com.mohdk.watched.ui.profile.ProfileScreen
 import com.mohdk.watched.ui.search.SearchScreen
 import com.mohdk.watched.ui.stats.StatsScreen
 
@@ -35,7 +37,11 @@ fun WatchedNavHost() {
             // Hide the bottom bar on non-top-level destinations (e.g. Detail).
             val isTopLevel = TopLevelDestination.entries.any { it.route == currentRoute }
             if (isTopLevel) {
-                NavigationBar {
+                // Match the screen background so there is no lighter strip at the bottom.
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    tonalElevation = 0.dp,
+                ) {
                     TopLevelDestination.entries.forEach { dest ->
                         NavigationBarItem(
                             selected = currentRoute == dest.route,
@@ -70,9 +76,15 @@ fun WatchedNavHost() {
         ) {
             composable(Routes.SEARCH) { SearchScreen() }
             composable(Routes.LIBRARY) {
-                LibraryScreen(onMovieClick = { navController.navigate(Routes.detail(it)) })
+                LibraryScreen(
+                    onMovieClick = { navController.navigate(Routes.detail(it)) },
+                    onProfileClick = { navController.navigate(Routes.PROFILE) },
+                )
             }
             composable(Routes.STATS) { StatsScreen() }
+            composable(Routes.PROFILE) {
+                ProfileScreen(onBack = { navController.popBackStack() })
+            }
             composable(
                 route = Routes.DETAIL_PATTERN,
                 arguments = listOf(navArgument(Routes.DETAIL_ARG_ENTRY_ID) {

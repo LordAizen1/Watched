@@ -2,6 +2,7 @@ package com.mohdk.watched.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mohdk.watched.data.profile.ProfileRepository
 import com.mohdk.watched.data.repo.MovieRepository
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
@@ -18,6 +19,7 @@ import javax.inject.Inject
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     repository: MovieRepository,
+    profileRepository: ProfileRepository,
 ) : ViewModel() {
 
     private val tab = MutableStateFlow(Status.WATCHED)
@@ -38,7 +40,7 @@ class LibraryViewModel @Inject constructor(
         combine(selectedGenre, sort, query) { genre, sort, query -> Filters(genre, sort, query) }
 
     val uiState: StateFlow<LibraryUiState> =
-        combine(library, tab, filters) { (watched, watchlist), tab, filters ->
+        combine(library, tab, filters, profileRepository.profile) { (watched, watchlist), tab, filters, profile ->
             val source = if (tab == Status.WATCHED) watched else watchlist
             val genres = source.flatMap { it.movie.genres }.distinct().sorted()
             // Drop a stale genre selection that the current tab does not contain.
@@ -61,6 +63,7 @@ class LibraryViewModel @Inject constructor(
                 sort = filters.sort,
                 featured = featured,
                 grid = grid,
+                profile = profile,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
