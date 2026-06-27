@@ -3,8 +3,10 @@ package com.mohdk.watched.ui.nav
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +50,13 @@ fun WatchedNavHost() {
                             },
                             icon = { Icon(dest.icon, contentDescription = dest.label) },
                             label = { Text(dest.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         )
                     }
                 }
@@ -61,7 +70,10 @@ fun WatchedNavHost() {
         ) {
             composable(Routes.SEARCH) { SearchScreen() }
             composable(Routes.MY_MOVIES) {
-                MyMoviesScreen(onMovieClick = { navController.navigate(Routes.detail(it)) })
+                MyMoviesScreen(
+                    onMovieClick = { navController.navigate(Routes.detail(it)) },
+                    onSearchClick = { navController.navigate(Routes.SEARCH) },
+                )
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(

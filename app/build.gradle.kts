@@ -62,6 +62,10 @@ dependencies {
     // Navigation
     implementation(libs.androidx.navigation.compose)
 
+    // Image loading (posters)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+
     // Hilt (DI)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

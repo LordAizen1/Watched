@@ -16,3 +16,6 @@ local.properties
 
 # Claude Code session artifacts
 .claude/
+
+# Android Studio / IntelliJ project files
+.idea/
