@@ -1,5 +1,7 @@
 package com.mohdk.watched.data.repo
 
+import com.mohdk.watched.domain.model.MediaKey
+import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
@@ -21,14 +23,14 @@ interface MovieRepository {
     /** A single logged entry by its local id, or null if it no longer exists. */
     fun observeEntry(entryId: Long): Flow<UserMovie?>
 
-    /** Search TMDB. Returns movie facts only; nothing is persisted by searching. */
-    suspend fun search(query: String): List<Movie>
+    /** Search TMDB for movies or shows. Returns facts only; nothing is persisted by searching. */
+    suspend fun search(query: String, mediaType: MediaType): List<Movie>
 
-    /** TMDB popular movies, used to fill the Search screen before the user types. */
-    suspend fun popularMovies(): List<Movie>
+    /** TMDB popular movies or shows, used to fill the Search screen before the user types. */
+    suspend fun popular(mediaType: MediaType): List<Movie>
 
-    /** Current status of every logged movie by tmdbId, for reflecting state on search results. */
-    fun observeLibraryStatuses(): Flow<Map<Int, Status>>
+    /** Current status of every logged title by key, for reflecting state on search results. */
+    fun observeLibraryStatuses(): Flow<Map<MediaKey, Status>>
 
     /**
      * Add or move a movie to [status]. Caches the movie snapshot and upserts a single
@@ -36,4 +38,10 @@ interface MovieRepository {
      * notes are left for the user to fill in later.
      */
     suspend fun addToLibrary(movie: Movie, status: Status)
+
+    /** Set the user's rating (1..10, half-star = 1 unit) for an entry, or null to clear it. */
+    suspend fun updateRating(entryId: Long, rating: Int?)
+
+    /** Set the user's free-text notes for an entry, or null when blank. */
+    suspend fun updateNotes(entryId: Long, notes: String?)
 }

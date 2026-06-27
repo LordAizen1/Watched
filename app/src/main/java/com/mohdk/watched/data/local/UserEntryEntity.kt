@@ -4,14 +4,15 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Status
 import java.time.LocalDate
 
 /**
- * The user's personal log entry for a movie — the heart of the app.
+ * The user's personal log entry for a title, the heart of the app.
  *
- * A unique index on [tmdbId] enforces one entry per movie, which makes
- * "add a movie already in my list" an upsert (silent update) rather than a duplicate.
+ * A unique index on (tmdbId, mediaType) enforces one entry per title, which makes
+ * "add a title already in my list" an upsert (silent update) rather than a duplicate.
  * Deleting the snapshot cascades to its entry.
  */
 @Entity(
@@ -19,16 +20,17 @@ import java.time.LocalDate
     foreignKeys = [
         ForeignKey(
             entity = MovieSnapshotEntity::class,
-            parentColumns = ["tmdbId"],
-            childColumns = ["tmdbId"],
+            parentColumns = ["tmdbId", "mediaType"],
+            childColumns = ["tmdbId", "mediaType"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index(value = ["tmdbId"], unique = true)],
+    indices = [Index(value = ["tmdbId", "mediaType"], unique = true)],
 )
 data class UserEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val tmdbId: Int,
+    val mediaType: MediaType,
     val status: Status,
     val watchedDate: LocalDate?,
     val userRating: Int?,

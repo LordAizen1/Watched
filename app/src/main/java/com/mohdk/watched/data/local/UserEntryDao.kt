@@ -2,8 +2,8 @@ package com.mohdk.watched.data.local
 
 import androidx.room.Dao
 import androidx.room.Query
-import androidx.room.Transaction
 import androidx.room.Upsert
+import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Status
 import kotlinx.coroutines.flow.Flow
 
@@ -13,19 +13,44 @@ interface UserEntryDao {
     @Upsert
     suspend fun upsert(entry: UserEntryEntity): Long
 
-    @Transaction
-    @Query("SELECT * FROM user_entries WHERE status = :status ORDER BY addedDate DESC")
-    fun observeByStatus(status: Status): Flow<List<UserEntryWithSnapshot>>
+    @Query(
+        """
+        SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
+               e.userRating AS userRating, e.notes AS notes, e.addedDate AS addedDate,
+               s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
+               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres
+        FROM user_entries e
+        INNER JOIN movie_snapshots s ON e.tmdbId = s.tmdbId AND e.mediaType = s.mediaType
+        WHERE e.status = :status
+        ORDER BY e.addedDate DESC
+        """,
+    )
+    fun observeByStatus(status: Status): Flow<List<UserMovieView>>
 
-    @Transaction
-    @Query("SELECT * FROM user_entries WHERE id = :id")
-    fun observeById(id: Long): Flow<UserEntryWithSnapshot?>
+    @Query(
+        """
+        SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
+               e.userRating AS userRating, e.notes AS notes, e.addedDate AS addedDate,
+               s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
+               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres
+        FROM user_entries e
+        INNER JOIN movie_snapshots s ON e.tmdbId = s.tmdbId AND e.mediaType = s.mediaType
+        WHERE e.id = :id
+        """,
+    )
+    fun observeById(id: Long): Flow<UserMovieView?>
 
-    @Query("SELECT tmdbId, status FROM user_entries")
+    @Query("SELECT tmdbId, mediaType, status FROM user_entries")
     fun observeStatuses(): Flow<List<EntryStatus>>
 
-    @Query("SELECT * FROM user_entries WHERE tmdbId = :tmdbId")
-    suspend fun getByTmdbId(tmdbId: Int): UserEntryEntity?
+    @Query("SELECT * FROM user_entries WHERE tmdbId = :tmdbId AND mediaType = :mediaType")
+    suspend fun getByKey(tmdbId: Int, mediaType: MediaType): UserEntryEntity?
+
+    @Query("UPDATE user_entries SET userRating = :rating WHERE id = :id")
+    suspend fun updateRating(id: Long, rating: Int?)
+
+    @Query("UPDATE user_entries SET notes = :notes WHERE id = :id")
+    suspend fun updateNotes(id: Long, notes: String?)
 
     @Query("DELETE FROM user_entries WHERE id = :id")
     suspend fun deleteById(id: Long)

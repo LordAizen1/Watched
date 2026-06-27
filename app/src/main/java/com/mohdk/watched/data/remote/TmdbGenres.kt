@@ -1,11 +1,13 @@
 package com.mohdk.watched.data.remote
 
+import com.mohdk.watched.domain.model.MediaType
+
 /**
- * TMDB movie genre id to name. The search endpoint returns genre ids, not names, and
- * this list is static, so mapping it locally avoids an extra /genre/movie/list call.
+ * TMDB genre id to name. Search/trending return genre ids, not names, and these lists are
+ * static, so mapping locally avoids an extra call. Movies and TV use different id sets.
  */
 object TmdbGenres {
-    private val byId = mapOf(
+    private val movie = mapOf(
         28 to "Action",
         12 to "Adventure",
         16 to "Animation",
@@ -27,5 +29,25 @@ object TmdbGenres {
         37 to "Western",
     )
 
-    fun name(id: Int): String? = byId[id]
+    private val tv = mapOf(
+        10759 to "Action & Adventure",
+        16 to "Animation",
+        35 to "Comedy",
+        80 to "Crime",
+        99 to "Documentary",
+        18 to "Drama",
+        10751 to "Family",
+        10762 to "Kids",
+        9648 to "Mystery",
+        10763 to "News",
+        10764 to "Reality",
+        10765 to "Sci-Fi & Fantasy",
+        10766 to "Soap",
+        10767 to "Talk",
+        10768 to "War & Politics",
+        37 to "Western",
+    )
+
+    fun name(id: Int, mediaType: MediaType): String? =
+        if (mediaType == MediaType.TV) tv[id] else movie[id]
 }

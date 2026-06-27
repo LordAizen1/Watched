@@ -1,19 +1,33 @@
 package com.mohdk.watched.data.local
 
-import androidx.room.Embedded
-import androidx.room.Relation
+import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Status
+import java.time.LocalDate
 
-/** A user entry joined with its cached movie snapshot. Room fills [snapshot] via the
- *  shared tmdbId, so reads return the full picture the UI needs in one query. */
-data class UserEntryWithSnapshot(
-    @Embedded val entry: UserEntryEntity,
-    @Relation(parentColumn = "tmdbId", entityColumn = "tmdbId")
-    val snapshot: MovieSnapshotEntity,
+/**
+ * A user entry joined with its cached snapshot, flattened. We join explicitly on
+ * (tmdbId, mediaType) rather than using @Relation, because @Relation matches a single
+ * column and our key is composite.
+ */
+data class UserMovieView(
+    val entryId: Long,
+    val status: Status,
+    val watchedDate: LocalDate?,
+    val userRating: Int?,
+    val notes: String?,
+    val addedDate: LocalDate,
+    val tmdbId: Int,
+    val mediaType: MediaType,
+    val title: String,
+    val year: Int?,
+    val posterPath: String?,
+    val synopsis: String?,
+    val genres: List<String>,
 )
 
-/** Lightweight tmdbId to status pair, used to light up the add buttons on search results. */
+/** Lightweight key + status, used to light up the add buttons on search results. */
 data class EntryStatus(
     val tmdbId: Int,
+    val mediaType: MediaType,
     val status: Status,
 )

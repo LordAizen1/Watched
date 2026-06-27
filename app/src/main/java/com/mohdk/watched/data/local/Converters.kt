@@ -1,6 +1,7 @@
 package com.mohdk.watched.data.local
 
 import androidx.room.TypeConverter
+import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Status
 import java.time.LocalDate
 
@@ -29,6 +30,12 @@ class Converters {
 
     @TypeConverter
     fun stringToStatus(value: String): Status = Status.valueOf(value)
+
+    @TypeConverter
+    fun mediaTypeToString(type: MediaType): String = type.name
+
+    @TypeConverter
+    fun stringToMediaType(value: String): MediaType = MediaType.valueOf(value)
 
     private companion object {
         const val GENRE_DELIMITER = "|"

@@ -5,7 +5,8 @@ import retrofit2.http.Query
 
 /**
  * TMDB REST endpoints. The api_key and language query params are added for every request
- * by an OkHttp interceptor (see NetworkModule), so they are not declared here.
+ * by an OkHttp interceptor (see NetworkModule), so they are not declared here. Movies and
+ * shows have parallel endpoints; the Search screen toggle picks which to call.
  */
 interface TmdbApi {
 
@@ -15,8 +16,19 @@ interface TmdbApi {
         @Query("page") page: Int = 1,
     ): TmdbSearchResponseDto
 
+    @GET("search/tv")
+    suspend fun searchTv(
+        @Query("query") query: String,
+        @Query("page") page: Int = 1,
+    ): TmdbSearchResponseDto
+
     @GET("movie/popular")
     suspend fun popularMovies(
+        @Query("page") page: Int = 1,
+    ): TmdbSearchResponseDto
+
+    @GET("tv/popular")
+    suspend fun popularTv(
         @Query("page") page: Int = 1,
     ): TmdbSearchResponseDto
 }

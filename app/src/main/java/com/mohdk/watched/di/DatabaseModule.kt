@@ -20,6 +20,9 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): WatchedDatabase =
         Room.databaseBuilder(context, WatchedDatabase::class.java, "watched.db")
+            // Adding TV support changed the keys (v1 -> v2). The only local data is a few
+            // test entries, so wipe and recreate rather than write a table-rebuild migration.
+            .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
 
     @Provides

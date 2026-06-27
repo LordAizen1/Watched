@@ -30,7 +30,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
 /**
- * Styled search input shared by the TMDB Search screen and the My Movies local filter.
+ * Styled search input shared by the TMDB Search screen and the Library local filter.
  * The search icon is in the accent color, with a clear button when there is text.
  */
 @Composable

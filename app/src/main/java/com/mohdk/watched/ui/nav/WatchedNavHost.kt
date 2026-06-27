@@ -19,7 +19,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.mohdk.watched.ui.detail.MovieDetailScreen
-import com.mohdk.watched.ui.mymovies.MyMoviesScreen
+import com.mohdk.watched.ui.library.LibraryScreen
 import com.mohdk.watched.ui.search.SearchScreen
 import com.mohdk.watched.ui.stats.StatsScreen
 
@@ -65,12 +65,12 @@ fun WatchedNavHost() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Routes.MY_MOVIES,
+            startDestination = Routes.LIBRARY,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) {
             composable(Routes.SEARCH) { SearchScreen() }
-            composable(Routes.MY_MOVIES) {
-                MyMoviesScreen(onMovieClick = { navController.navigate(Routes.detail(it)) })
+            composable(Routes.LIBRARY) {
+                LibraryScreen(onMovieClick = { navController.navigate(Routes.detail(it)) })
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(

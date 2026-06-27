@@ -1,4 +1,4 @@
-package com.mohdk.watched.ui.mymovies
+package com.mohdk.watched.ui.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,7 +16,7 @@ import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
-class MyMoviesViewModel @Inject constructor(
+class LibraryViewModel @Inject constructor(
     repository: MovieRepository,
 ) : ViewModel() {
 
@@ -37,7 +37,7 @@ class MyMoviesViewModel @Inject constructor(
     private val filters: Flow<Filters> =
         combine(selectedGenre, sort, query) { genre, sort, query -> Filters(genre, sort, query) }
 
-    val uiState: StateFlow<MyMoviesUiState> =
+    val uiState: StateFlow<LibraryUiState> =
         combine(library, tab, filters) { (watched, watchlist), tab, filters ->
             val source = if (tab == Status.WATCHED) watched else watchlist
             val genres = source.flatMap { it.movie.genres }.distinct().sorted()
@@ -53,7 +53,7 @@ class MyMoviesViewModel @Inject constructor(
                 Status.WATCHLIST -> source.sortedByDescending { it.addedDate }
             }.take(FEATURED_COUNT)
 
-            MyMoviesUiState(
+            LibraryUiState(
                 tab = tab,
                 query = filters.query,
                 genres = genres,
@@ -62,7 +62,7 @@ class MyMoviesViewModel @Inject constructor(
                 featured = featured,
                 grid = grid,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyMoviesUiState())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     fun selectTab(status: Status) {
         tab.value = status

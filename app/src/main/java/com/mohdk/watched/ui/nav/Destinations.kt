@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 /** All navigation routes in the app. */
 object Routes {
     const val SEARCH = "search"
-    const val MY_MOVIES = "my_movies"
+    const val LIBRARY = "library"
     const val STATS = "stats"
     const val DETAIL = "detail"
     const val DETAIL_ARG_ENTRY_ID = "entryId"
@@ -25,6 +25,6 @@ enum class TopLevelDestination(
     val icon: ImageVector,
 ) {
     SEARCH(Routes.SEARCH, "Search", Icons.Filled.Search),
-    MY_MOVIES(Routes.MY_MOVIES, "My Movies", Icons.Filled.Favorite),
+    LIBRARY(Routes.LIBRARY, "Library", Icons.Filled.Favorite),
     STATS(Routes.STATS, "Stats", Icons.Filled.Star),
 }

@@ -10,12 +10,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class MovieDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    repository: MovieRepository,
+    private val repository: MovieRepository,
 ) : ViewModel() {
 
     private val entryId: Long =
@@ -24,4 +25,12 @@ class MovieDetailViewModel @Inject constructor(
     val entry: StateFlow<UserMovie?> =
         repository.observeEntry(entryId)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun onRate(rating: Int) {
+        viewModelScope.launch { repository.updateRating(entryId, rating) }
+    }
+
+    fun onNotesChange(notes: String) {
+        viewModelScope.launch { repository.updateNotes(entryId, notes.ifBlank { null }) }
+    }
 }

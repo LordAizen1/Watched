@@ -1,16 +1,18 @@
 package com.mohdk.watched.data.local
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
+import com.mohdk.watched.domain.model.MediaType
 
 /**
- * Locally cached snapshot of TMDB movie facts. Snapshotting (rather than storing
- * only a tmdbId and re-fetching) is what lets the library render fully offline.
+ * Locally cached snapshot of TMDB title facts (movie or show). Snapshotting (rather than
+ * storing only an id and re-fetching) is what lets the library render fully offline.
+ * The primary key is the (tmdbId, mediaType) pair because movie and tv ids can collide.
  * [cachedAt] is recorded so a refresh policy can be added later without a migration.
  */
-@Entity(tableName = "movie_snapshots")
+@Entity(tableName = "movie_snapshots", primaryKeys = ["tmdbId", "mediaType"])
 data class MovieSnapshotEntity(
-    @PrimaryKey val tmdbId: Int,
+    val tmdbId: Int,
+    val mediaType: MediaType,
     val title: String,
     val year: Int?,
     val posterPath: String?,

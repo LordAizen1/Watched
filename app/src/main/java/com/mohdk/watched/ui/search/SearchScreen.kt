@@ -1,5 +1,6 @@
 package com.mohdk.watched.ui.search
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
@@ -23,19 +26,28 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mohdk.watched.domain.model.MediaKey
+import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.ui.components.EmptyState
 import com.mohdk.watched.ui.components.MoviePoster
 import com.mohdk.watched.ui.components.SearchField
+import com.mohdk.watched.ui.components.SegmentedToggle
 
 @Composable
 fun SearchScreen(
@@ -44,25 +56,62 @@ fun SearchScreen(
     val query by viewModel.queryText.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val statuses by viewModel.libraryStatuses.collectAsStateWithLifecycle()
+    val mediaType by viewModel.selectedMediaType.collectAsStateWithLifecycle()
+    val isTv = mediaType == MediaType.TV
+    val noun = if (isTv) "shows" else "movies"
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+    val focusManager = LocalFocusManager.current
+    val listState = rememberLazyListState()
+    // Hide the keyboard once the user starts scrolling the results.
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) focusManager.clearFocus()
+    }
+
+    // Keep the last results on screen while a new type/query loads, so toggling does not
+    // flash a spinner (the content swap mid-animation is what made the toggle stutter).
+    var lastResults by remember { mutableStateOf<List<Movie>>(emptyList()) }
+    (state as? SearchUiState.Results)?.let { lastResults = it.movies }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            // Tap anywhere outside the field to dismiss the keyboard.
+            .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
+            .padding(16.dp),
+    ) {
         SearchField(
             value = query,
             onValueChange = viewModel::onQueryChange,
             onClear = { viewModel.onQueryChange("") },
-            placeholder = "Search movies",
+            placeholder = "Search $noun",
             autoFocus = true,
+        )
+        SegmentedToggle(
+            options = listOf(MediaType.MOVIE to "Movies", MediaType.TV to "Shows"),
+            selected = mediaType,
+            onSelect = viewModel::onMediaTypeChange,
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
         Box(modifier = Modifier.fillMaxSize().padding(top = 16.dp)) {
             when (val s = state) {
                 SearchUiState.Idle -> EmptyState(
-                    title = "Find a movie",
+                    title = "Find something",
                     subtitle = "Search TMDB by title to see results here.",
                 )
-                SearchUiState.Loading -> CircularProgressIndicator(
-                    modifier = Modifier.align(Alignment.Center),
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                SearchUiState.Loading -> if (lastResults.isEmpty()) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    SearchResults(
+                        movies = lastResults,
+                        statuses = statuses,
+                        onAdd = viewModel::add,
+                        header = if (query.isBlank()) "Popular $noun" else null,
+                        listState = listState,
+                    )
+                }
                 SearchUiState.NoResults -> EmptyState(
                     title = "No matches",
                     subtitle = "Nothing found for \"$query\". Try another title.",
@@ -75,7 +124,8 @@ fun SearchScreen(
                     movies = s.movies,
                     statuses = statuses,
                     onAdd = viewModel::add,
-                    header = if (query.isBlank()) "Popular right now" else null,
+                    header = if (query.isBlank()) "Popular $noun" else null,
+                    listState = listState,
                 )
             }
         }
@@ -85,11 +135,12 @@ fun SearchScreen(
 @Composable
 private fun SearchResults(
     movies: List<Movie>,
-    statuses: Map<Int, Status>,
+    statuses: Map<MediaKey, Status>,
     onAdd: (Movie, Status) -> Unit,
+    listState: LazyListState,
     header: String? = null,
 ) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (header != null) {
             item {
                 Text(
@@ -100,10 +151,10 @@ private fun SearchResults(
                 )
             }
         }
-        items(movies, key = { it.tmdbId }) { movie ->
+        items(movies, key = { "${it.mediaType}_${it.tmdbId}" }) { movie ->
             SearchResultRow(
                 movie = movie,
-                status = statuses[movie.tmdbId],
+                status = statuses[movie.key],
                 onAdd = { onAdd(movie, it) },
             )
         }

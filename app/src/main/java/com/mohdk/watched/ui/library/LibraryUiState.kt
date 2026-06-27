@@ -1,4 +1,4 @@
-package com.mohdk.watched.ui.mymovies
+package com.mohdk.watched.ui.library
 
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
@@ -10,7 +10,7 @@ enum class SortOrder(val label: String) {
     TITLE("Title"),
 }
 
-data class MyMoviesUiState(
+data class LibraryUiState(
     val tab: Status = Status.WATCHED,
     val query: String = "",
     val genres: List<String> = emptyList(),

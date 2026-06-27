@@ -1,12 +1,13 @@
 package com.mohdk.watched.data.repo
 
 import com.mohdk.watched.data.local.MovieSnapshotEntity
-import com.mohdk.watched.data.local.UserEntryWithSnapshot
+import com.mohdk.watched.data.local.UserMovieView
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.UserMovie
 
 fun Movie.toSnapshot(cachedAt: Long): MovieSnapshotEntity = MovieSnapshotEntity(
     tmdbId = tmdbId,
+    mediaType = mediaType,
     title = title,
     year = year,
     posterPath = posterPath,
@@ -15,22 +16,20 @@ fun Movie.toSnapshot(cachedAt: Long): MovieSnapshotEntity = MovieSnapshotEntity(
     cachedAt = cachedAt,
 )
 
-fun UserEntryWithSnapshot.toUserMovie(): UserMovie {
-    val s = snapshot
-    return UserMovie(
-        entryId = entry.id,
-        movie = Movie(
-            tmdbId = s.tmdbId,
-            title = s.title,
-            year = s.year,
-            posterPath = s.posterPath,
-            synopsis = s.synopsis,
-            genres = s.genres,
-        ),
-        status = entry.status,
-        watchedDate = entry.watchedDate,
-        rating = entry.userRating,
-        notes = entry.notes,
-        addedDate = entry.addedDate,
-    )
-}
+fun UserMovieView.toUserMovie(): UserMovie = UserMovie(
+    entryId = entryId,
+    movie = Movie(
+        tmdbId = tmdbId,
+        mediaType = mediaType,
+        title = title,
+        year = year,
+        posterPath = posterPath,
+        synopsis = synopsis,
+        genres = genres,
+    ),
+    status = status,
+    watchedDate = watchedDate,
+    rating = userRating,
+    notes = notes,
+    addedDate = addedDate,
+)

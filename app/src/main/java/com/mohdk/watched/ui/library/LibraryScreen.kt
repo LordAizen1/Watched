@@ -1,13 +1,13 @@
-package com.mohdk.watched.ui.mymovies
+package com.mohdk.watched.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -38,7 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -52,20 +54,32 @@ import com.mohdk.watched.ui.components.GenreChip
 import com.mohdk.watched.ui.components.PageDots
 import com.mohdk.watched.ui.components.PosterCard
 import com.mohdk.watched.ui.components.SearchField
+import com.mohdk.watched.ui.components.SegmentedToggle
 import kotlinx.coroutines.delay
 
 private const val AUTO_SLIDE_MS = 4_000L
 
 @Composable
-fun MyMoviesScreen(
+fun LibraryScreen(
     onMovieClick: (Long) -> Unit,
-    viewModel: MyMoviesViewModel = hiltViewModel(),
+    viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val focusManager = LocalFocusManager.current
+    val gridState = rememberLazyGridState()
+    // Hide the keyboard once the user starts scrolling the grid.
+    LaunchedEffect(gridState.isScrollInProgress) {
+        if (gridState.isScrollInProgress) focusManager.clearFocus()
+    }
+
     LazyVerticalGrid(
+        state = gridState,
         columns = GridCells.Fixed(2),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            // Tap anywhere outside the field to dismiss the keyboard.
+            .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) },
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
@@ -80,7 +94,15 @@ fun MyMoviesScreen(
                     onClear = { viewModel.onQueryChange("") },
                     placeholder = "Search your movies",
                 )
-                LibraryToggle(selected = ui.tab, onSelect = viewModel::selectTab)
+                SegmentedToggle(
+                    options = listOf(
+                        Status.WATCHED to "Watched",
+                        Status.WATCHLIST to "Watchlist",
+                    ),
+                    selected = ui.tab,
+                    onSelect = viewModel::selectTab,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 // While searching, collapse the home sections down to just the results.
                 if (!ui.isSearching) {
                     if (ui.featured.isNotEmpty()) {
@@ -131,6 +153,20 @@ private fun HomeHeader() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Welcome back",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Hardcoded until the profile screen lands; then this comes from the user.
+            EmphasisText(
+                text = "Kaif",
+                emphasize = "Kaif",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
         Box(
             modifier = Modifier
                 .size(44.dp)
@@ -144,62 +180,6 @@ private fun HomeHeader() {
                 color = MaterialTheme.colorScheme.primary,
             )
         }
-        Column {
-            Text(
-                text = "Welcome back",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            EmphasisText(
-                text = "My Movies",
-                emphasize = "Movies",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LibraryToggle(
-    selected: Status,
-    onSelect: (Status) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ToggleSegment("Watched", selected == Status.WATCHED) { onSelect(Status.WATCHED) }
-        ToggleSegment("Watchlist", selected == Status.WATCHLIST) { onSelect(Status.WATCHLIST) }
-    }
-}
-
-@Composable
-private fun RowScope.ToggleSegment(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(9.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (selected) MaterialTheme.colorScheme.onPrimary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
