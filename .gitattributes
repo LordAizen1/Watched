@@ -1,0 +1,15 @@
+# Normalize line endings: store text as LF in the repo.
+* text=auto eol=lf
+
+# Scripts that must keep their platform endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+
+# Binary assets — never normalize.
+*.jar binary
+*.keystore binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.apk binary
