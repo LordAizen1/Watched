@@ -1,5 +1,8 @@
 package com.mohdk.watched.ui.library
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -25,11 +28,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,13 +43,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.Profile
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
@@ -54,16 +62,18 @@ import com.mohdk.watched.ui.components.FeaturedMovieCard
 import com.mohdk.watched.ui.components.GenreChip
 import com.mohdk.watched.ui.components.PageDots
 import com.mohdk.watched.ui.components.PosterCard
+import com.mohdk.watched.ui.components.PosterCardSkeleton
 import com.mohdk.watched.ui.components.ProfileAvatar
 import com.mohdk.watched.ui.components.SearchField
 import com.mohdk.watched.ui.components.SegmentedToggle
 import kotlinx.coroutines.delay
 
-private const val AUTO_SLIDE_MS = 4_000L
+private const val AUTO_SLIDE_MS = 5_000L
+private const val LIBRARY_SKELETON_COUNT = 6
 
 @Composable
 fun LibraryScreen(
-    onMovieClick: (Long) -> Unit,
+    onMovieClick: (MediaKey) -> Unit,
     onProfileClick: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
@@ -76,11 +86,19 @@ fun LibraryScreen(
         if (gridState.isScrollInProgress) focusManager.clearFocus()
     }
 
+    var pendingRemove by remember { mutableStateOf<UserMovie?>(null) }
+    var contextTarget by remember { mutableStateOf<Pair<UserMovie, Rect>?>(null) }
+    val gridBlur by animateDpAsState(
+        targetValue = if (contextTarget != null) 18.dp else 0.dp,
+        label = "gridBlur",
+    )
+
     LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(2),
         modifier = Modifier
             .fillMaxSize()
+            .blur(gridBlur)
             // Tap anywhere outside the field to dismiss the keyboard.
             .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) },
         contentPadding = PaddingValues(16.dp),
@@ -125,7 +143,12 @@ fun LibraryScreen(
             }
         }
 
-        if (ui.grid.isEmpty()) {
+        if (ui.isLoading) {
+            // Cold open, before Room emits: tile a few skeleton cards under the header.
+            items(LIBRARY_SKELETON_COUNT) {
+                PosterCardSkeleton()
+            }
+        } else if (ui.grid.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val watched = ui.tab == Status.WATCHED
                 EmptyState(
@@ -143,9 +166,46 @@ fun LibraryScreen(
             }
         } else {
             items(ui.grid, key = { it.entryId }) { movie ->
-                PosterCard(item = movie, onClick = { onMovieClick(movie.entryId) })
+                PosterCard(
+                    item = movie,
+                    onClick = { onMovieClick(movie.movie.key) },
+                    onLongPress = { rect -> contextTarget = movie to rect },
+                )
             }
         }
+    }
+
+    contextTarget?.let { (movie, rect) ->
+        LibraryItemContextMenu(
+            item = movie,
+            bounds = rect,
+            onMove = { status ->
+                viewModel.moveStatus(movie.entryId, status)
+                contextTarget = null
+            },
+            onRemove = {
+                pendingRemove = movie
+                contextTarget = null
+            },
+            onDismiss = { contextTarget = null },
+        )
+    }
+
+    pendingRemove?.let { movie ->
+        AlertDialog(
+            onDismissRequest = { pendingRemove = null },
+            title = { Text("Remove from library?") },
+            text = { Text("\"${movie.movie.title}\" will be removed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removeEntry(movie.entryId)
+                    pendingRemove = null
+                }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemove = null }) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -184,19 +244,25 @@ private fun HomeHeader(
 @Composable
 private fun FeaturedCarousel(
     items: List<UserMovie>,
-    onMovieClick: (Long) -> Unit,
+    onMovieClick: (MediaKey) -> Unit,
 ) {
-    val pagerState = rememberPagerState(pageCount = { items.size })
+    val count = items.size
+    // A large virtual page count so auto-advance always steps forward by one and never rewinds
+    // through every card when looping. Start in the middle so swiping works both ways.
+    val loopCount = if (count <= 1) count else count * 1000
+    val startPage = if (count <= 1) 0 else loopCount / 2 - (loopCount / 2) % count
+    val pagerState = rememberPagerState(initialPage = startPage, pageCount = { loopCount })
 
-    // Auto-advance through the top 5, wrapping back to the first. Skip a tick while the
-    // user is dragging so the auto-slide does not fight a manual swipe.
-    LaunchedEffect(pagerState, items.size) {
-        if (items.size <= 1) return@LaunchedEffect
+    // Auto-advance one page. Skip a tick while the user is dragging so it does not fight a swipe.
+    LaunchedEffect(pagerState, count) {
+        if (count <= 1) return@LaunchedEffect
         while (true) {
             delay(AUTO_SLIDE_MS)
             if (!pagerState.isScrollInProgress) {
-                val next = (pagerState.currentPage + 1) % items.size
-                pagerState.animateScrollToPage(next)
+                pagerState.animateScrollToPage(
+                    pagerState.currentPage + 1,
+                    animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
+                )
             }
         }
     }
@@ -206,13 +272,13 @@ private fun FeaturedCarousel(
             state = pagerState,
             pageSpacing = 12.dp,
         ) { page ->
-            val movie = items[page]
-            FeaturedMovieCard(item = movie, onClick = { onMovieClick(movie.entryId) })
+            val movie = items[page % count]
+            FeaturedMovieCard(item = movie, onClick = { onMovieClick(movie.movie.key) })
         }
-        if (items.size > 1) {
+        if (count > 1) {
             PageDots(
-                count = items.size,
-                selected = pagerState.currentPage,
+                count = count,
+                selected = pagerState.currentPage % count,
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }

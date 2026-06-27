@@ -13,12 +13,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
-    repository: MovieRepository,
+    private val repository: MovieRepository,
     profileRepository: ProfileRepository,
 ) : ViewModel() {
 
@@ -64,6 +65,7 @@ class LibraryViewModel @Inject constructor(
                 featured = featured,
                 grid = grid,
                 profile = profile,
+                isLoading = false,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
@@ -82,6 +84,14 @@ class LibraryViewModel @Inject constructor(
 
     fun setSort(order: SortOrder) {
         sort.value = order
+    }
+
+    fun moveStatus(entryId: Long, status: Status) {
+        viewModelScope.launch { repository.updateStatus(entryId, status) }
+    }
+
+    fun removeEntry(entryId: Long) {
+        viewModelScope.launch { repository.removeFromLibrary(entryId) }
     }
 
     private fun comparatorFor(order: SortOrder): Comparator<UserMovie> = when (order) {

@@ -74,7 +74,9 @@ fun WatchedNavHost() {
             startDestination = Routes.LIBRARY,
             modifier = Modifier.fillMaxSize().padding(innerPadding),
         ) {
-            composable(Routes.SEARCH) { SearchScreen() }
+            composable(Routes.SEARCH) {
+                SearchScreen(onMovieClick = { navController.navigate(Routes.detail(it)) })
+            }
             composable(Routes.LIBRARY) {
                 LibraryScreen(
                     onMovieClick = { navController.navigate(Routes.detail(it)) },
@@ -87,9 +89,10 @@ fun WatchedNavHost() {
             }
             composable(
                 route = Routes.DETAIL_PATTERN,
-                arguments = listOf(navArgument(Routes.DETAIL_ARG_ENTRY_ID) {
-                    type = NavType.LongType
-                }),
+                arguments = listOf(
+                    navArgument(Routes.DETAIL_ARG_MEDIA_TYPE) { type = NavType.StringType },
+                    navArgument(Routes.DETAIL_ARG_TMDB_ID) { type = NavType.IntType },
+                ),
             ) {
                 MovieDetailScreen(onBack = { navController.popBackStack() })
             }

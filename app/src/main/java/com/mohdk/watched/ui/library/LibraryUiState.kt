@@ -20,6 +20,9 @@ data class LibraryUiState(
     val featured: List<UserMovie> = emptyList(),
     val grid: List<UserMovie> = emptyList(),
     val profile: Profile = Profile("Kaif", null),
+    // True only for the initial value, before the Room flows emit. The combine block flips it off,
+    // so the grid can show skeletons on a cold open instead of an empty state.
+    val isLoading: Boolean = true,
 ) {
     /** True when the user is filtering locally; the home sections collapse to just results. */
     val isSearching: Boolean get() = query.isNotBlank()

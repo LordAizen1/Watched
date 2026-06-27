@@ -4,6 +4,7 @@ import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Status
+import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
 import kotlinx.coroutines.flow.Flow
 
@@ -22,6 +23,19 @@ interface MovieRepository {
 
     /** A single logged entry by its local id, or null if it no longer exists. */
     fun observeEntry(entryId: Long): Flow<UserMovie?>
+
+    /**
+     * One title's facts joined with the user's entry (null when not logged), keyed by title.
+     * Backs the shared detail screen for both library items and browsed search results. Emits
+     * null only while neither a logged entry, a cached snapshot, nor a browsed title exists.
+     */
+    fun observeTitle(key: MediaKey): Flow<TitleDetail?>
+
+    /**
+     * Hold a browsed title's facts in memory so the detail screen can show it. Nothing is written
+     * to the database: a browsed title is forgotten on process death unless the user logs it.
+     */
+    fun rememberBrowsed(movie: Movie)
 
     /** Search TMDB for movies or shows. Returns facts only; nothing is persisted by searching. */
     suspend fun search(query: String, mediaType: MediaType): List<Movie>
@@ -44,4 +58,10 @@ interface MovieRepository {
 
     /** Set the user's free-text notes for an entry, or null when blank. */
     suspend fun updateNotes(entryId: Long, notes: String?)
+
+    /** Move an entry between Watched and Watchlist (keeps rating and notes). */
+    suspend fun updateStatus(entryId: Long, status: Status)
+
+    /** Delete an entry from the library. */
+    suspend fun removeFromLibrary(entryId: Long)
 }

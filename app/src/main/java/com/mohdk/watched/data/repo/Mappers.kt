@@ -16,6 +16,16 @@ fun Movie.toSnapshot(cachedAt: Long): MovieSnapshotEntity = MovieSnapshotEntity(
     cachedAt = cachedAt,
 )
 
+fun MovieSnapshotEntity.toMovie(): Movie = Movie(
+    tmdbId = tmdbId,
+    mediaType = mediaType,
+    title = title,
+    year = year,
+    posterPath = posterPath,
+    synopsis = synopsis,
+    genres = genres,
+)
+
 fun UserMovieView.toUserMovie(): UserMovie = UserMovie(
     entryId = entryId,
     movie = Movie(

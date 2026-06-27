@@ -6,10 +6,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import com.mohdk.watched.data.remote.TmdbImage
 
 /**
@@ -37,11 +43,24 @@ fun MoviePoster(
             )
         }
     } else {
-        AsyncImage(
-            model = url,
-            contentDescription = title,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
-        )
+        Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
+            // Track Coil's load state so we can shimmer until the poster paints. remember(url)
+            // resets it when a recycled grid cell rebinds to a different title.
+            var loading by remember(url) { mutableStateOf(true) }
+            AsyncImage(
+                model = url,
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+                onState = { state ->
+                    loading = state is AsyncImagePainter.State.Loading ||
+                        state is AsyncImagePainter.State.Empty
+                },
+                modifier = Modifier.matchParentSize(),
+            )
+            if (loading) {
+                // The caller already clips the outer box, so the sheen fills it squarely.
+                Box(modifier = Modifier.matchParentSize().shimmer(RectangleShape))
+            }
+        }
     }
 }

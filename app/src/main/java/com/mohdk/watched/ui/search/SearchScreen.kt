@@ -1,5 +1,6 @@
 package com.mohdk.watched.ui.search
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +21,6 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,12 +47,18 @@ import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.ui.components.EmptyState
 import com.mohdk.watched.ui.components.MoviePoster
 import com.mohdk.watched.ui.components.SearchField
+import com.mohdk.watched.ui.components.SearchResultRowSkeleton
 import com.mohdk.watched.ui.components.SegmentedToggle
 
 @Composable
 fun SearchScreen(
+    onMovieClick: (MediaKey) -> Unit,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
+    val onOpen: (Movie) -> Unit = { movie ->
+        viewModel.onOpen(movie)
+        onMovieClick(movie.key)
+    }
     val query by viewModel.queryText.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val statuses by viewModel.libraryStatuses.collectAsStateWithLifecycle()
@@ -99,15 +105,13 @@ fun SearchScreen(
                     subtitle = "Search TMDB by title to see results here.",
                 )
                 SearchUiState.Loading -> if (lastResults.isEmpty()) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    SearchResultsSkeleton()
                 } else {
                     SearchResults(
                         movies = lastResults,
                         statuses = statuses,
                         onAdd = viewModel::add,
+                        onOpen = onOpen,
                         header = if (query.isBlank()) "Popular $noun" else null,
                         listState = listState,
                     )
@@ -124,6 +128,7 @@ fun SearchScreen(
                     movies = s.movies,
                     statuses = statuses,
                     onAdd = viewModel::add,
+                    onOpen = onOpen,
                     header = if (query.isBlank()) "Popular $noun" else null,
                     listState = listState,
                 )
@@ -137,6 +142,7 @@ private fun SearchResults(
     movies: List<Movie>,
     statuses: Map<MediaKey, Status>,
     onAdd: (Movie, Status) -> Unit,
+    onOpen: (Movie) -> Unit,
     listState: LazyListState,
     header: String? = null,
 ) {
@@ -156,19 +162,36 @@ private fun SearchResults(
                 movie = movie,
                 status = statuses[movie.key],
                 onAdd = { onAdd(movie, it) },
+                onOpen = { onOpen(movie) },
             )
         }
     }
 }
 
 @Composable
+private fun SearchResultsSkeleton() {
+    // Stand-in rows while the first page loads, so the list keeps its shape instead of a spinner.
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        items(SKELETON_ROWS) {
+            SearchResultRowSkeleton()
+        }
+    }
+}
+
+private const val SKELETON_ROWS = 8
+
+@Composable
 private fun SearchResultRow(
     movie: Movie,
     status: Status?,
     onAdd: (Status) -> Unit,
+    onOpen: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MoviePoster(

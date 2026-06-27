@@ -40,11 +40,27 @@ interface UserEntryDao {
     )
     fun observeById(id: Long): Flow<UserMovieView?>
 
+    @Query(
+        """
+        SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
+               e.userRating AS userRating, e.notes AS notes, e.addedDate AS addedDate,
+               s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
+               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres
+        FROM user_entries e
+        INNER JOIN movie_snapshots s ON e.tmdbId = s.tmdbId AND e.mediaType = s.mediaType
+        WHERE e.tmdbId = :tmdbId AND e.mediaType = :mediaType
+        """,
+    )
+    fun observeByKey(tmdbId: Int, mediaType: MediaType): Flow<UserMovieView?>
+
     @Query("SELECT tmdbId, mediaType, status FROM user_entries")
     fun observeStatuses(): Flow<List<EntryStatus>>
 
     @Query("SELECT * FROM user_entries WHERE tmdbId = :tmdbId AND mediaType = :mediaType")
     suspend fun getByKey(tmdbId: Int, mediaType: MediaType): UserEntryEntity?
+
+    @Query("SELECT * FROM user_entries WHERE id = :id")
+    suspend fun getById(id: Long): UserEntryEntity?
 
     @Query("UPDATE user_entries SET userRating = :rating WHERE id = :id")
     suspend fun updateRating(id: Long, rating: Int?)

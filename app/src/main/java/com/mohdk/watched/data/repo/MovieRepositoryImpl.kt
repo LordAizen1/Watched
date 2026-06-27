@@ -9,12 +9,15 @@ import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Status
+import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,11 +41,31 @@ class MovieRepositoryImpl @Inject constructor(
     private val popularCache = mutableMapOf<MediaType, CachedPopular>()
     private val popularMutex = Mutex()
 
+    // Titles the user is browsing from Search but has not logged. In memory only (never written to
+    // Room), so the detail screen can show them without polluting the library with orphan rows.
+    private val browsedTitles = ConcurrentHashMap<MediaKey, Movie>()
+
     override fun observeLibrary(status: Status): Flow<List<UserMovie>> =
         entryDao.observeByStatus(status).map { rows -> rows.map { it.toUserMovie() } }
 
     override fun observeEntry(entryId: Long): Flow<UserMovie?> =
         entryDao.observeById(entryId).map { it?.toUserMovie() }
+
+    override fun observeTitle(key: MediaKey): Flow<TitleDetail?> =
+        combine(
+            snapshotDao.observeByKey(key.tmdbId, key.mediaType),
+            entryDao.observeByKey(key.tmdbId, key.mediaType),
+        ) { snapshot, entryView ->
+            val entry = entryView?.toUserMovie()
+            // Logged entry first (its facts are a snapshot too), then a cached snapshot, then a
+            // title the user is only browsing (held in memory, not in the database).
+            val movie = entry?.movie ?: snapshot?.toMovie() ?: browsedTitles[key]
+            movie?.let { TitleDetail(movie = it, entry = entry) }
+        }
+
+    override fun rememberBrowsed(movie: Movie) {
+        browsedTitles[movie.key] = movie
+    }
 
     override fun observeLibraryStatuses(): Flow<Map<MediaKey, Status>> =
         entryDao.observeStatuses().map { list ->
@@ -92,6 +115,8 @@ class MovieRepositoryImpl @Inject constructor(
             addedDate = today,
         )
         entryDao.upsert(entry)
+        // Now that it lives in Room, drop the in-memory browse copy.
+        browsedTitles.remove(movie.key)
     }
 
     override suspend fun updateRating(entryId: Long, rating: Int?) =
@@ -99,4 +124,17 @@ class MovieRepositoryImpl @Inject constructor(
 
     override suspend fun updateNotes(entryId: Long, notes: String?) =
         entryDao.updateNotes(entryId, notes)
+
+    override suspend fun updateStatus(entryId: Long, status: Status) {
+        val entry = entryDao.getById(entryId) ?: return
+        val watchedDate = when (status) {
+            // Stamp a watch date when moving to watched (keep an existing one); clear it for watchlist.
+            Status.WATCHED -> entry.watchedDate ?: LocalDate.now()
+            Status.WATCHLIST -> null
+        }
+        entryDao.upsert(entry.copy(status = status, watchedDate = watchedDate))
+    }
+
+    override suspend fun removeFromLibrary(entryId: Long) = entryDao.deleteById(entryId)
 }
+

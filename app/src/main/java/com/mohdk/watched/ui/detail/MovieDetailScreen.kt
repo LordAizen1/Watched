@@ -19,10 +19,18 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -37,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -49,8 +56,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Status
-import com.mohdk.watched.domain.model.UserMovie
-import com.mohdk.watched.ui.components.EmptyState
+import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.ui.components.MoviePoster
 import com.mohdk.watched.ui.components.RatingInput
 import com.mohdk.watched.ui.components.formatRating
@@ -63,16 +69,17 @@ fun MovieDetailScreen(
     onBack: () -> Unit,
     viewModel: MovieDetailViewModel = hiltViewModel(),
 ) {
-    val entry by viewModel.entry.collectAsStateWithLifecycle()
+    val detail by viewModel.title.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
+    var showRemoveConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        text = entry?.movie?.title ?: "Details",
+                        text = detail?.movie?.title ?: "Details",
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(end = 12.dp),
@@ -97,18 +104,23 @@ fun MovieDetailScreen(
             )
         },
     ) { innerPadding ->
-        val current = entry
+        val current = detail
         if (current == null) {
-            EmptyState(
-                title = "Not found",
-                subtitle = "This entry is no longer in your library.",
-                modifier = Modifier.padding(innerPadding),
-            )
+            // Brief: a browsed title's facts are cached on tap, then this flow emits.
+            Box(
+                modifier = Modifier.fillMaxSize().padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+            }
         } else {
             DetailContent(
-                entry = current,
+                detail = current,
                 onRate = viewModel::onRate,
                 onNotesChange = viewModel::onNotesChange,
+                onMoveStatus = viewModel::moveStatus,
+                onRemove = { showRemoveConfirm = true },
+                onAdd = viewModel::add,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
@@ -123,16 +135,38 @@ fun MovieDetailScreen(
             )
         }
     }
+
+    if (showRemoveConfirm) {
+        AlertDialog(
+            onDismissRequest = { showRemoveConfirm = false },
+            title = { Text("Remove from library?") },
+            text = { Text("\"${detail?.movie?.title ?: "This title"}\" will be removed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.remove()
+                    showRemoveConfirm = false
+                    onBack()
+                }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveConfirm = false }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
 private fun DetailContent(
-    entry: UserMovie,
+    detail: TitleDetail,
     onRate: (Int) -> Unit,
     onNotesChange: (String) -> Unit,
+    onMoveStatus: (Status) -> Unit,
+    onRemove: () -> Unit,
+    onAdd: (Status) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val movie = entry.movie
+    val movie = detail.movie
+    val entry = detail.entry
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(20.dp)) {
         // Poster + title block (title repeated here, below the app-bar header).
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -148,11 +182,17 @@ private fun DetailContent(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val label = when (entry?.status) {
+                    Status.WATCHED -> "WATCHED"
+                    Status.WATCHLIST -> "WATCHLIST"
+                    null -> "NOT IN LIBRARY"
+                }
                 Text(
-                    text = if (entry.status == Status.WATCHED) "WATCHED" else "WATCHLIST",
+                    text = label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = if (entry == null) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.primary,
                 )
                 Text(
                     text = movie.title,
@@ -178,26 +218,11 @@ private fun DetailContent(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                entry.watchedDate?.let {
+                entry?.watchedDate?.let {
                     Text(
                         text = "Watched ${it.format(DateTimeFormatter.ofPattern("d MMM yyyy"))}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        // Rating
-        Section(title = "Your rating") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RatingInput(rating = entry.rating, onRate = onRate)
-                formatRating(entry.rating)?.let {
-                    Text(
-                        text = "  $it / 5",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(start = 8.dp),
                     )
                 }
             }
@@ -213,12 +238,62 @@ private fun DetailContent(
             }
         }
 
-        Section(title = "Notes") {
-            NotesField(
-                entryId = entry.entryId,
-                initial = entry.notes.orEmpty(),
-                onNotesChange = onNotesChange,
-            )
+        if (entry == null) {
+            // Not logged yet: let the user decide and add it from here.
+            Section(title = "Add to your library") {
+                Button(
+                    onClick = { onAdd(Status.WATCHLIST) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.Bookmark, contentDescription = null)
+                    Text("  Add to Watchlist")
+                }
+                OutlinedButton(
+                    onClick = { onAdd(Status.WATCHED) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                    Text("  Mark as watched")
+                }
+            }
+        } else {
+            Section(title = "Your rating") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RatingInput(rating = entry.rating, onRate = onRate)
+                    formatRating(entry.rating)?.let {
+                        Text(
+                            text = "  $it / 5",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+
+            Section(title = "Notes") {
+                NotesField(
+                    entryId = entry.entryId,
+                    initial = entry.notes.orEmpty(),
+                    onNotesChange = onNotesChange,
+                )
+            }
+
+            Section(title = "Manage") {
+                val target = if (entry.status == Status.WATCHED) Status.WATCHLIST else Status.WATCHED
+                val moveLabel = if (target == Status.WATCHLIST) "Move to Watchlist" else "Mark as watched"
+                OutlinedButton(
+                    onClick = { onMoveStatus(target) },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(moveLabel) }
+                OutlinedButton(
+                    onClick = onRemove,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) { Text("Remove from library") }
+            }
         }
     }
 }

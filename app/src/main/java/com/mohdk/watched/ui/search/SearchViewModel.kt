@@ -79,6 +79,11 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch { repository.addToLibrary(movie, status) }
     }
 
+    /** Hold a result's facts in memory before opening its detail screen (nothing is logged yet). */
+    fun onOpen(movie: Movie) {
+        repository.rememberBrowsed(movie)
+    }
+
     private companion object {
         const val DEBOUNCE_MS = 350L
     }
