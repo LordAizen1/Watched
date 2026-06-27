@@ -14,4 +14,9 @@ interface TmdbApi {
         @Query("query") query: String,
         @Query("page") page: Int = 1,
     ): TmdbSearchResponseDto
+
+    @GET("movie/popular")
+    suspend fun popularMovies(
+        @Query("page") page: Int = 1,
+    ): TmdbSearchResponseDto
 }

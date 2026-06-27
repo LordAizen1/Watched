@@ -23,4 +23,17 @@ interface MovieRepository {
 
     /** Search TMDB. Returns movie facts only; nothing is persisted by searching. */
     suspend fun search(query: String): List<Movie>
+
+    /** TMDB popular movies, used to fill the Search screen before the user types. */
+    suspend fun popularMovies(): List<Movie>
+
+    /** Current status of every logged movie by tmdbId, for reflecting state on search results. */
+    fun observeLibraryStatuses(): Flow<Map<Int, Status>>
+
+    /**
+     * Add or move a movie to [status]. Caches the movie snapshot and upserts a single
+     * entry per tmdbId. Marking watched stamps today's date if it was not set; rating and
+     * notes are left for the user to fill in later.
+     */
+    suspend fun addToLibrary(movie: Movie, status: Status)
 }

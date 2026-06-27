@@ -70,10 +70,7 @@ fun WatchedNavHost() {
         ) {
             composable(Routes.SEARCH) { SearchScreen() }
             composable(Routes.MY_MOVIES) {
-                MyMoviesScreen(
-                    onMovieClick = { navController.navigate(Routes.detail(it)) },
-                    onSearchClick = { navController.navigate(Routes.SEARCH) },
-                )
+                MyMoviesScreen(onMovieClick = { navController.navigate(Routes.detail(it)) })
             }
             composable(Routes.STATS) { StatsScreen() }
             composable(

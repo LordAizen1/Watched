@@ -51,7 +51,7 @@ import com.mohdk.watched.ui.components.FeaturedMovieCard
 import com.mohdk.watched.ui.components.GenreChip
 import com.mohdk.watched.ui.components.PageDots
 import com.mohdk.watched.ui.components.PosterCard
-import com.mohdk.watched.ui.components.SearchBarButton
+import com.mohdk.watched.ui.components.SearchField
 import kotlinx.coroutines.delay
 
 private const val AUTO_SLIDE_MS = 4_000L
@@ -59,7 +59,6 @@ private const val AUTO_SLIDE_MS = 4_000L
 @Composable
 fun MyMoviesScreen(
     onMovieClick: (Long) -> Unit,
-    onSearchClick: () -> Unit,
     viewModel: MyMoviesViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,30 +73,47 @@ fun MyMoviesScreen(
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 HomeHeader()
-                SearchBarButton(onClick = onSearchClick)
+                // Local filter over the movies already on device (TMDB search is its own tab).
+                SearchField(
+                    value = ui.query,
+                    onValueChange = viewModel::onQueryChange,
+                    onClear = { viewModel.onQueryChange("") },
+                    placeholder = "Search your movies",
+                )
                 LibraryToggle(selected = ui.tab, onSelect = viewModel::selectTab)
-                if (ui.featured.isNotEmpty()) {
-                    FeaturedCarousel(items = ui.featured, onMovieClick = onMovieClick)
-                }
-                if (ui.genres.isNotEmpty()) {
-                    GenreChipRow(
-                        genres = ui.genres,
-                        selected = ui.selectedGenre,
-                        onSelect = viewModel::selectGenre,
-                    )
-                }
-                if (ui.grid.isNotEmpty()) {
-                    SortRow(current = ui.sort, onSelect = viewModel::setSort)
+                // While searching, collapse the home sections down to just the results.
+                if (!ui.isSearching) {
+                    if (ui.featured.isNotEmpty()) {
+                        FeaturedCarousel(items = ui.featured, onMovieClick = onMovieClick)
+                    }
+                    if (ui.genres.isNotEmpty()) {
+                        GenreChipRow(
+                            genres = ui.genres,
+                            selected = ui.selectedGenre,
+                            onSelect = viewModel::selectGenre,
+                        )
+                    }
+                    if (ui.grid.isNotEmpty()) {
+                        SortRow(current = ui.sort, onSelect = viewModel::setSort)
+                    }
                 }
             }
         }
 
         if (ui.grid.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) {
+                val watched = ui.tab == Status.WATCHED
                 EmptyState(
-                    title = if (ui.tab == Status.WATCHED) "Nothing logged yet" else "Your watchlist is empty",
-                    subtitle = if (ui.tab == Status.WATCHED) "Search to add your first watched movie."
-                    else "Add movies you want to get to.",
+                    title = when {
+                        ui.isSearching -> "No matches"
+                        watched -> "Nothing logged yet"
+                        else -> "Your watchlist is empty"
+                    },
+                    subtitle = when {
+                        ui.isSearching -> "No movies here match \"${ui.query}\"."
+                        watched -> "Search to add your first watched movie."
+                        else -> "Add movies you want to get to."
+                    },
                 )
             }
         } else {

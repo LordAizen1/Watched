@@ -1,6 +1,5 @@
 package com.mohdk.watched.ui.search
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,39 +8,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import com.mohdk.watched.domain.model.Movie
+import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.ui.components.EmptyState
 import com.mohdk.watched.ui.components.MoviePoster
+import com.mohdk.watched.ui.components.SearchField
 
 @Composable
 fun SearchScreen(
@@ -49,12 +43,15 @@ fun SearchScreen(
 ) {
     val query by viewModel.queryText.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val statuses by viewModel.libraryStatuses.collectAsStateWithLifecycle()
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         SearchField(
             value = query,
             onValueChange = viewModel::onQueryChange,
             onClear = { viewModel.onQueryChange("") },
+            placeholder = "Search movies",
+            autoFocus = true,
         )
         Box(modifier = Modifier.fillMaxSize().padding(top = 16.dp)) {
             when (val s = state) {
@@ -74,80 +71,51 @@ fun SearchScreen(
                     title = "Could not search",
                     subtitle = s.message,
                 )
-                is SearchUiState.Results -> SearchResults(movies = s.movies)
+                is SearchUiState.Results -> SearchResults(
+                    movies = s.movies,
+                    statuses = statuses,
+                    onAdd = viewModel::add,
+                    header = if (query.isBlank()) "Popular right now" else null,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SearchField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    onClear: () -> Unit,
+private fun SearchResults(
+    movies: List<Movie>,
+    statuses: Map<Int, Status>,
+    onAdd: (Movie, Status) -> Unit,
+    header: String? = null,
 ) {
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
-
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp),
-            )
-            Box(modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                if (value.isEmpty()) {
-                    Text(
-                        text = "Search movies",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onBackground),
-                    cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                )
-            }
-            if (value.isNotEmpty()) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Clear",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onClear)
-                        .size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchResults(movies: List<Movie>) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (header != null) {
+            item {
+                Text(
+                    text = header,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+        }
         items(movies, key = { it.tmdbId }) { movie ->
-            SearchResultRow(movie)
+            SearchResultRow(
+                movie = movie,
+                status = statuses[movie.tmdbId],
+                onAdd = { onAdd(movie, it) },
+            )
         }
     }
 }
 
 @Composable
-private fun SearchResultRow(movie: Movie) {
+private fun SearchResultRow(
+    movie: Movie,
+    status: Status?,
+    onAdd: (Status) -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -161,7 +129,7 @@ private fun SearchResultRow(movie: Movie) {
                 .height(69.dp)
                 .clip(RoundedCornerShape(6.dp)),
         )
-        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+        Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(
                 text = movie.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -183,5 +151,37 @@ private fun SearchResultRow(movie: Movie) {
                 )
             }
         }
+        AddButton(
+            active = status == Status.WATCHLIST,
+            activeIcon = Icons.Filled.Bookmark,
+            inactiveIcon = Icons.Outlined.BookmarkBorder,
+            contentDescription = "Add to watchlist",
+            onClick = { onAdd(Status.WATCHLIST) },
+        )
+        AddButton(
+            active = status == Status.WATCHED,
+            activeIcon = Icons.Filled.CheckCircle,
+            inactiveIcon = Icons.Outlined.CheckCircle,
+            contentDescription = "Mark as watched",
+            onClick = { onAdd(Status.WATCHED) },
+        )
+    }
+}
+
+@Composable
+private fun AddButton(
+    active: Boolean,
+    activeIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    inactiveIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick) {
+        Icon(
+            imageVector = if (active) activeIcon else inactiveIcon,
+            contentDescription = contentDescription,
+            tint = if (active) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
