@@ -80,9 +80,6 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
-    // Lottie (animated icon on the Stats screen)
-    implementation(libs.lottie.compose)
-
     // Networking (TMDB)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.kotlinx.serialization)
