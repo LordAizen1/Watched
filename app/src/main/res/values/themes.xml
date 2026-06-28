@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Watched" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Dark launch theme so the cold-start window matches the near-black app (no white flash).
+         The Android 12+ splash attributes are layered on in values-v31. -->
+    <style name="Theme.Watched" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/splash_background</item>
+    </style>
 </resources>

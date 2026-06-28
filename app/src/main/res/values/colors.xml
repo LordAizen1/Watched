@@ -7,4 +7,6 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <!-- Near-black app background, used for the launch window and the splash screen. -->
+    <color name="splash_background">#0D0D10</color>
 </resources>
