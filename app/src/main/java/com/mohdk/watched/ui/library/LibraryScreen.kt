@@ -38,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -113,7 +114,7 @@ fun LibraryScreen(
                     value = ui.query,
                     onValueChange = viewModel::onQueryChange,
                     onClear = { viewModel.onQueryChange("") },
-                    placeholder = "Search your movies",
+                    placeholder = "Search your library",
                 )
                 SegmentedToggle(
                     options = listOf(
@@ -251,7 +252,12 @@ private fun FeaturedCarousel(
     // through every card when looping. Start in the middle so swiping works both ways.
     val loopCount = if (count <= 1) count else count * 1000
     val startPage = if (count <= 1) 0 else loopCount / 2 - (loopCount / 2) % count
-    val pagerState = rememberPagerState(initialPage = startPage, pageCount = { loopCount })
+    // Key on the count so each tab (and any change in card count) gets a fresh pager centered in
+    // its own range. Without this the two tabs share one state and a stale page from the larger
+    // list clamps the smaller list to its last card, which stops the loop.
+    val pagerState = key(count) {
+        rememberPagerState(initialPage = startPage, pageCount = { loopCount })
+    }
 
     // Auto-advance one page. Skip a tick while the user is dragging so it does not fight a swipe.
     LaunchedEffect(pagerState, count) {
