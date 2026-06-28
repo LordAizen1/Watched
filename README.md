@@ -42,15 +42,17 @@ architecture and the small UX details instead of just bolting features on.
   either from a hold-to-open menu on the grid or from the detail screen.
 - A local profile (name and a photo from the gallery) and a running count of what I have
   logged.
+- A Stats screen: your totals (this year, all time, watchlist), a movies vs series split,
+  a watched-per-month chart, and your top genres, all drawn by hand in Compose with no
+  charting library. It ends on a movie quote that rotates daily.
 - Posters and the whole library render offline once they have been seen, since the data
   is cached on the device.
 
-Honest status: the Stats screen (charts of what I watch over time) is the next thing I am
-building, so it is a placeholder for now. See the roadmap below.
-
 ## Screenshots
 
-Coming. I will add a few here once the Stats screen lands.
+| Library | Search | Stats | Profile |
+| --- | --- | --- | --- |
+| ![Library](screenshots/library.jpg) | ![Search](screenshots/search.jpg) | ![Stats](screenshots/stats.jpg) | ![Profile](screenshots/profile.jpg) |
 
 ## Built with
 
@@ -63,6 +65,7 @@ Coming. I will add a few here once the Stats screen lands.
 - Navigation Compose
 - Coil 3 for poster loading
 - DataStore for the profile
+- JUnit unit tests with GitHub Actions CI (lint and tests on every push)
 - minSdk 24 (java.time via core library desugaring), targetSdk 36
 
 ## How it is put together
@@ -94,11 +97,11 @@ the local database don't fake a spinner they don't need.
 
 ## Roadmap
 
-- Stats screen: totals, watched per month, top genres, the rating spread, and movies vs
-  shows, all drawn in Compose.
-- Tests: the data layer and the stats math first, then a search to library UI test.
-- Polish: empty and error states, the TMDB attribution screen, and CI for lint and unit
-  tests.
+- Pin posters into the disk cache when a title is added, so even artwork I have not opened
+  yet works fully offline.
+- A search to library UI test (the stats math, repository, and library filtering already
+  have unit tests, and CI runs them on every push).
+- Small extras: pagination on search and a media-type filter on the Library grid.
 
 ## Data and attribution
 
