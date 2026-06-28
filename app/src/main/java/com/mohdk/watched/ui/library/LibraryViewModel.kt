@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
@@ -46,11 +45,7 @@ class LibraryViewModel @Inject constructor(
             val genres = source.flatMap { it.movie.genres }.distinct().sorted()
             // Drop a stale genre selection that the current tab does not contain.
             val activeGenre = filters.genre?.takeIf { it in genres }
-            val q = filters.query.trim()
-            val grid = source
-                .filter { activeGenre == null || activeGenre in it.movie.genres }
-                .filter { q.isBlank() || it.movie.title.contains(q, ignoreCase = true) }
-                .sortedWith(comparatorFor(filters.sort))
+            val grid = filterAndSort(source, activeGenre, filters.query, filters.sort)
             val featured = when (tab) {
                 Status.WATCHED -> source.sortedByDescending { it.rating ?: -1 }
                 Status.WATCHLIST -> source.sortedByDescending { it.addedDate }
@@ -92,13 +87,6 @@ class LibraryViewModel @Inject constructor(
 
     fun removeEntry(entryId: Long) {
         viewModelScope.launch { repository.removeFromLibrary(entryId) }
-    }
-
-    private fun comparatorFor(order: SortOrder): Comparator<UserMovie> = when (order) {
-        SortOrder.DATE_ADDED -> compareByDescending { it.addedDate }
-        SortOrder.WATCH_DATE -> compareByDescending { it.watchedDate ?: LocalDate.MIN }
-        SortOrder.RATING -> compareByDescending { it.rating ?: -1 }
-        SortOrder.TITLE -> compareBy { it.movie.title.lowercase() }
     }
 
     private companion object {
