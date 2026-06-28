@@ -98,7 +98,10 @@ fun SearchScreen(
             onSelect = viewModel::onMediaTypeChange,
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         )
-        Box(modifier = Modifier.fillMaxSize().padding(top = 16.dp)) {
+        // weight(1f), not fillMaxSize(): in a Column, fillMaxSize makes this Box demand the whole
+        // height and overflow past the bottom padding, so the results ran under the nav bar. weight
+        // takes only the leftover space, keeping the same bottom gap the Library grid has.
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 16.dp)) {
             when (val s = state) {
                 SearchUiState.Idle -> EmptyState(
                     title = "Find something",
