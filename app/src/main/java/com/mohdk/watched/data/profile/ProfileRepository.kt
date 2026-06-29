@@ -20,7 +20,7 @@ private val Context.profileDataStore by preferencesDataStore(name = "profile")
 
 private val DISPLAY_NAME = stringPreferencesKey("display_name")
 private val AVATAR_PATH = stringPreferencesKey("avatar_path")
-private const val DEFAULT_NAME = "Kaif"
+private const val DEFAULT_NAME = "Guest"
 
 /**
  * Stores the local profile in DataStore. The avatar photo is copied into the app's files
