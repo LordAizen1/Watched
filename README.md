@@ -1,5 +1,7 @@
 # Watched
 
+[![CI](https://github.com/LordAizen1/Watched/actions/workflows/ci.yml/badge.svg)](https://github.com/LordAizen1/Watched/actions/workflows/ci.yml)
+
 A small Android app I built to keep track of the movies and shows I have watched, and
 the ones I still want to get to. It runs on my phone, holds my own list offline, and
 lets me log something in a few seconds.
