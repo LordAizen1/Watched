@@ -21,6 +21,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # The action's default also installs a "tools" package that current SDK images no
+          # longer have, which fails this step. Gradle fetches the platforms it needs itself.
+          packages: platform-tools
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
