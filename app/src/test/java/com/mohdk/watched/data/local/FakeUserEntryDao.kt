@@ -55,14 +55,6 @@ class FakeUserEntryDao(private val snapshotDao: FakeMovieSnapshotDao) : UserEntr
     override suspend fun getById(id: Long): UserEntryEntity? =
         entries.value.firstOrNull { it.id == id }
 
-    override suspend fun updateRating(id: Long, rating: Int?) {
-        entries.value = entries.value.map { if (it.id == id) it.copy(userRating = rating) else it }
-    }
-
-    override suspend fun updateNotes(id: Long, notes: String?) {
-        entries.value = entries.value.map { if (it.id == id) it.copy(notes = notes) else it }
-    }
-
     override suspend fun deleteById(id: Long) {
         entries.value = entries.value.filterNot { it.id == id }
     }
@@ -71,8 +63,6 @@ class FakeUserEntryDao(private val snapshotDao: FakeMovieSnapshotDao) : UserEntr
         entryId = e.id,
         status = e.status,
         watchedDate = e.watchedDate,
-        userRating = e.userRating,
-        notes = e.notes,
         addedDate = e.addedDate,
         tmdbId = s.tmdbId,
         mediaType = s.mediaType,
@@ -81,5 +71,6 @@ class FakeUserEntryDao(private val snapshotDao: FakeMovieSnapshotDao) : UserEntr
         posterPath = s.posterPath,
         synopsis = s.synopsis,
         genres = s.genres,
+        originalLanguage = s.originalLanguage,
     )
 }

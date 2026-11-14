@@ -1,12 +1,27 @@
 package com.mohdk.watched.data.remote
 
 /**
- * No-op [TmdbApi] for repository tests. The methods under test (add, update, remove, observe) never
- * touch the network, so empty responses are enough to satisfy the constructor.
+ * [TmdbApi] stand-in for repository tests. Search and popular return nothing. The details calls
+ * answer through [onDetails], which a test can set to return a language, throw an HTTP error, or
+ * throw an IOException to act offline. [detailCalls] records which titles were asked for.
  */
 class FakeTmdbApi : TmdbApi {
+
+    var onDetails: (id: Int) -> TmdbDetailDto = { TmdbDetailDto(it, "en") }
+    val detailCalls = mutableListOf<Int>()
+
     override suspend fun searchMovies(query: String, page: Int) = TmdbSearchResponseDto()
     override suspend fun searchTv(query: String, page: Int) = TmdbSearchResponseDto()
     override suspend fun popularMovies(page: Int) = TmdbSearchResponseDto()
     override suspend fun popularTv(page: Int) = TmdbSearchResponseDto()
+
+    override suspend fun movieDetails(id: Int): TmdbDetailDto {
+        detailCalls += id
+        return onDetails(id)
+    }
+
+    override suspend fun tvDetails(id: Int): TmdbDetailDto {
+        detailCalls += id
+        return onDetails(id)
+    }
 }

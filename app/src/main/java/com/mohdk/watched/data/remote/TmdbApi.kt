@@ -1,6 +1,7 @@
 package com.mohdk.watched.data.remote
 
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -31,4 +32,10 @@ interface TmdbApi {
     suspend fun popularTv(
         @Query("page") page: Int = 1,
     ): TmdbSearchResponseDto
+
+    @GET("movie/{id}")
+    suspend fun movieDetails(@Path("id") id: Int): TmdbDetailDto
+
+    @GET("tv/{id}")
+    suspend fun tvDetails(@Path("id") id: Int): TmdbDetailDto
 }

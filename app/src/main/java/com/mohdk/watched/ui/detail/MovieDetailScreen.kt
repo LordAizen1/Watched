@@ -8,14 +8,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -28,12 +24,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -45,9 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,8 +49,6 @@ import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.ui.components.MoviePoster
-import com.mohdk.watched.ui.components.RatingInput
-import com.mohdk.watched.ui.components.formatRating
 import com.mohdk.watched.ui.theme.InstrumentSerif
 import java.time.format.DateTimeFormatter
 
@@ -70,7 +59,6 @@ fun MovieDetailScreen(
     viewModel: MovieDetailViewModel = hiltViewModel(),
 ) {
     val detail by viewModel.title.collectAsStateWithLifecycle()
-    val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
@@ -116,20 +104,12 @@ fun MovieDetailScreen(
         } else {
             DetailContent(
                 detail = current,
-                onRate = viewModel::onRate,
-                onNotesChange = viewModel::onNotesChange,
                 onMoveStatus = viewModel::moveStatus,
                 onRemove = { showRemoveConfirm = true },
                 onAdd = viewModel::add,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    // Edge-to-edge means the window does not resize for the keyboard, so
-                    // inset the scroll area by the IME height; the focused notes field then
-                    // scrolls into view above the keyboard.
-                    .imePadding()
-                    // Tap anywhere outside the notes box to dismiss the keyboard.
-                    .pointerInput(Unit) { detectTapGestures(onTap = { focusManager.clearFocus() }) }
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -158,8 +138,6 @@ fun MovieDetailScreen(
 @Composable
 private fun DetailContent(
     detail: TitleDetail,
-    onRate: (Int) -> Unit,
-    onNotesChange: (String) -> Unit,
     onMoveStatus: (Status) -> Unit,
     onRemove: () -> Unit,
     onAdd: (Status) -> Unit,
@@ -257,28 +235,6 @@ private fun DetailContent(
                 }
             }
         } else {
-            Section(title = "Your rating") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    RatingInput(rating = entry.rating, onRate = onRate)
-                    formatRating(entry.rating)?.let {
-                        Text(
-                            text = "  $it / 5",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                }
-            }
-
-            Section(title = "Notes") {
-                NotesField(
-                    entryId = entry.entryId,
-                    initial = entry.notes.orEmpty(),
-                    onNotesChange = onNotesChange,
-                )
-            }
-
             Section(title = "Manage") {
                 val target = if (entry.status == Status.WATCHED) Status.WATCHLIST else Status.WATCHED
                 val moveLabel = if (target == Status.WATCHLIST) "Move to Watchlist" else "Mark as watched"
@@ -308,42 +264,5 @@ private fun Section(title: String, content: @Composable () -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
         )
         content()
-    }
-}
-
-@Composable
-private fun NotesField(
-    entryId: Long,
-    initial: String,
-    onNotesChange: (String) -> Unit,
-) {
-    // Keyed on the entry so it loads the saved note once, then stays user-driven.
-    var notes by remember(entryId) { mutableStateOf(initial) }
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Box(modifier = Modifier.padding(14.dp)) {
-            if (notes.isEmpty()) {
-                Text(
-                    text = "Add a note about this title",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            BasicTextField(
-                value = notes,
-                onValueChange = {
-                    notes = it
-                    onNotesChange(it)
-                },
-                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onBackground),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 96.dp),
-            )
-        }
     }
 }

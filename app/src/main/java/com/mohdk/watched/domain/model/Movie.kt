@@ -14,25 +14,20 @@ data class Movie(
     val posterPath: String?,
     val synopsis: String?,
     val genres: List<String>,
+    // ISO 639-1 code of the original language from TMDB ("en", "hi", "ko"). Null until known.
+    val language: String? = null,
 ) {
     val key: MediaKey get() = MediaKey(tmdbId, mediaType)
 }
 
 /**
  * A movie the user has logged: the [movie] facts joined with the personal layer
- * (status, rating, notes, dates). This is the unit the UI renders in Library
- * and Detail.
- *
- * [rating] is stored on a 1..10 scale where each half-star counts as 1 unit, so a
- * 4.5-star rating is 9. The UI divides by 2 for display. Keeps full precision
- * without a float.
+ * (status and dates). This is the unit the UI renders in Library and Detail.
  */
 data class UserMovie(
     val entryId: Long,
     val movie: Movie,
     val status: Status,
     val watchedDate: LocalDate?,
-    val rating: Int?,
-    val notes: String?,
     val addedDate: LocalDate,
 )

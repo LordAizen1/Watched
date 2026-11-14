@@ -14,6 +14,7 @@ fun Movie.toSnapshot(cachedAt: Long): MovieSnapshotEntity = MovieSnapshotEntity(
     synopsis = synopsis,
     genres = genres,
     cachedAt = cachedAt,
+    originalLanguage = language,
 )
 
 fun MovieSnapshotEntity.toMovie(): Movie = Movie(
@@ -24,6 +25,7 @@ fun MovieSnapshotEntity.toMovie(): Movie = Movie(
     posterPath = posterPath,
     synopsis = synopsis,
     genres = genres,
+    language = originalLanguage?.ifBlank { null },
 )
 
 fun UserMovieView.toUserMovie(): UserMovie = UserMovie(
@@ -36,10 +38,9 @@ fun UserMovieView.toUserMovie(): UserMovie = UserMovie(
         posterPath = posterPath,
         synopsis = synopsis,
         genres = genres,
+        language = originalLanguage?.ifBlank { null },
     ),
     status = status,
     watchedDate = watchedDate,
-    rating = userRating,
-    notes = notes,
     addedDate = addedDate,
 )

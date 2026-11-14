@@ -16,9 +16,10 @@ interface UserEntryDao {
     @Query(
         """
         SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
-               e.userRating AS userRating, e.notes AS notes, e.addedDate AS addedDate,
+               e.addedDate AS addedDate,
                s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
-               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres
+               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres,
+               s.originalLanguage AS originalLanguage
         FROM user_entries e
         INNER JOIN movie_snapshots s ON e.tmdbId = s.tmdbId AND e.mediaType = s.mediaType
         WHERE e.status = :status
@@ -30,9 +31,10 @@ interface UserEntryDao {
     @Query(
         """
         SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
-               e.userRating AS userRating, e.notes AS notes, e.addedDate AS addedDate,
+               e.addedDate AS addedDate,
                s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
-               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres
+               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres,
+               s.originalLanguage AS originalLanguage
         FROM user_entries e
         INNER JOIN movie_snapshots s ON e.tmdbId = s.tmdbId AND e.mediaType = s.mediaType
         WHERE e.id = :id
@@ -43,9 +45,10 @@ interface UserEntryDao {
     @Query(
         """
         SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
-               e.userRating AS userRating, e.notes AS notes, e.addedDate AS addedDate,
+               e.addedDate AS addedDate,
                s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
-               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres
+               s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres,
+               s.originalLanguage AS originalLanguage
         FROM user_entries e
         INNER JOIN movie_snapshots s ON e.tmdbId = s.tmdbId AND e.mediaType = s.mediaType
         WHERE e.tmdbId = :tmdbId AND e.mediaType = :mediaType
@@ -61,12 +64,6 @@ interface UserEntryDao {
 
     @Query("SELECT * FROM user_entries WHERE id = :id")
     suspend fun getById(id: Long): UserEntryEntity?
-
-    @Query("UPDATE user_entries SET userRating = :rating WHERE id = :id")
-    suspend fun updateRating(id: Long, rating: Int?)
-
-    @Query("UPDATE user_entries SET notes = :notes WHERE id = :id")
-    suspend fun updateNotes(id: Long, notes: String?)
 
     @Query("DELETE FROM user_entries WHERE id = :id")
     suspend fun deleteById(id: Long)

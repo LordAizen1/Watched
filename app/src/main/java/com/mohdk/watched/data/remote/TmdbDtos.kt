@@ -28,6 +28,14 @@ data class TmdbMediaDto(
     @SerialName("poster_path") val posterPath: String? = null,
     val overview: String? = null,
     @SerialName("genre_ids") val genreIds: List<Int> = emptyList(),
+    @SerialName("original_language") val originalLanguage: String? = null,
+)
+
+/** The slice of a TMDB movie or show details response we use to fill in a missing language. */
+@Serializable
+data class TmdbDetailDto(
+    val id: Int,
+    @SerialName("original_language") val originalLanguage: String? = null,
 )
 
 /** Maps a TMDB result to the domain [Movie] for the given [type]. */
@@ -41,5 +49,6 @@ fun TmdbMediaDto.toMovie(type: MediaType): Movie {
         posterPath = posterPath,
         synopsis = overview?.ifBlank { null },
         genres = genreIds.mapNotNull { TmdbGenres.name(it, type) },
+        language = originalLanguage?.ifBlank { null },
     )
 }

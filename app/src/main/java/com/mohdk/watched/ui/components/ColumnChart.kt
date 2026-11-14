@@ -23,8 +23,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * A simple vertical bar chart, drawn by hand so it needs no charting dependency. Each bar's height
- * is its value over the largest value in the set; labels sit underneath. Used for watched-per-month
- * and the rating spread.
+ * is its value over the largest value in the set; labels sit underneath. Used for watched-per-month.
  */
 @Composable
 fun ColumnChart(

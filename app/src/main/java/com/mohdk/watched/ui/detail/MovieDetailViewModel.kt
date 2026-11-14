@@ -41,16 +41,6 @@ class MovieDetailViewModel @Inject constructor(
         viewModelScope.launch { repository.addToLibrary(movie, status) }
     }
 
-    fun onRate(rating: Int) {
-        val id = entryId ?: return
-        viewModelScope.launch { repository.updateRating(id, rating) }
-    }
-
-    fun onNotesChange(notes: String) {
-        val id = entryId ?: return
-        viewModelScope.launch { repository.updateNotes(id, notes.ifBlank { null }) }
-    }
-
     fun moveStatus(status: Status) {
         val id = entryId ?: return
         viewModelScope.launch { repository.updateStatus(id, status) }

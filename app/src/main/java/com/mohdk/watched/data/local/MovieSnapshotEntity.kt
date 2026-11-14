@@ -19,4 +19,6 @@ data class MovieSnapshotEntity(
     val synopsis: String?,
     val genres: List<String>,
     val cachedAt: Long,
+    // Original language code from TMDB. Null = not fetched yet (filled in later), blank = TMDB has none.
+    val originalLanguage: String?,
 )

@@ -10,7 +10,7 @@ import java.util.Locale
 /**
  * Turns the raw watched list into the numbers the Stats screen shows. Pure: same inputs always
  * give the same [Stats], [today] is a parameter so a test can pin the date instead of reading the
- * clock. Ratings come in on the 1..10 half-star scale (see [UserMovie]).
+ * clock.
  */
 object StatsCalculator {
 
@@ -49,12 +49,6 @@ object StatsCalculator {
             .take(TOP_GENRES)
             .map { GenreCount(it.key, it.value) }
 
-        // One bucket per half star (0.5 .. 5.0), built from the stored 1..10 ratings.
-        val ratingCounts = watched.mapNotNull { it.rating }.groupingBy { it }.eachCount()
-        val ratingBuckets = (1..10).map { units ->
-            RatingBucket(stars = units / 2f, count = ratingCounts[units] ?: 0)
-        }
-
         return Stats(
             thisYear = watched.count { it.watchedDate?.year == today.year },
             allTimeWatched = watched.size,
@@ -63,7 +57,6 @@ object StatsCalculator {
             shows = shows,
             perMonth = perMonth,
             topGenres = topGenres,
-            ratingBuckets = ratingBuckets,
         )
     }
 }

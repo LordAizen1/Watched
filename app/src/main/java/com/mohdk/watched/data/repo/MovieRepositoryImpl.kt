@@ -11,11 +11,14 @@ import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import retrofit2.HttpException
+import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -110,20 +113,12 @@ class MovieRepositoryImpl @Inject constructor(
             mediaType = movie.mediaType,
             status = status,
             watchedDate = if (status == Status.WATCHED) today else null,
-            userRating = null,
-            notes = null,
             addedDate = today,
         )
         entryDao.upsert(entry)
         // Now that it lives in Room, drop the in-memory browse copy.
         browsedTitles.remove(movie.key)
     }
-
-    override suspend fun updateRating(entryId: Long, rating: Int?) =
-        entryDao.updateRating(entryId, rating)
-
-    override suspend fun updateNotes(entryId: Long, notes: String?) =
-        entryDao.updateNotes(entryId, notes)
 
     override suspend fun updateStatus(entryId: Long, status: Status) {
         val entry = entryDao.getById(entryId) ?: return
@@ -133,6 +128,27 @@ class MovieRepositoryImpl @Inject constructor(
             Status.WATCHLIST -> null
         }
         entryDao.upsert(entry.copy(status = status, watchedDate = watchedDate))
+    }
+
+    override suspend fun fillMissingLanguages() {
+        for (snapshot in snapshotDao.getMissingLanguage()) {
+            val language = try {
+                val details = when (snapshot.mediaType) {
+                    MediaType.MOVIE -> tmdbApi.movieDetails(snapshot.tmdbId)
+                    MediaType.TV -> tmdbApi.tvDetails(snapshot.tmdbId)
+                }
+                details.originalLanguage.orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: HttpException) {
+                // A title TMDB no longer has will never answer; mark it done. Anything else
+                // (rate limit, server error) is skipped and retried on the next launch.
+                if (e.code() == 404) "" else continue
+            } catch (e: IOException) {
+                return // Offline: leave the rest for next time.
+            }
+            snapshotDao.updateLanguage(snapshot.tmdbId, snapshot.mediaType, language)
+        }
     }
 
     override suspend fun removeFromLibrary(entryId: Long) = entryDao.deleteById(entryId)

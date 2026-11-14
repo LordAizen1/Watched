@@ -13,8 +13,6 @@ data class UserMovieView(
     val entryId: Long,
     val status: Status,
     val watchedDate: LocalDate?,
-    val userRating: Int?,
-    val notes: String?,
     val addedDate: LocalDate,
     val tmdbId: Int,
     val mediaType: MediaType,
@@ -23,6 +21,7 @@ data class UserMovieView(
     val posterPath: String?,
     val synopsis: String?,
     val genres: List<String>,
+    val originalLanguage: String?,
 )
 
 /** Lightweight key + status, used to light up the add buttons on search results. */

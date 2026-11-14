@@ -33,7 +33,5 @@ data class UserEntryEntity(
     val mediaType: MediaType,
     val status: Status,
     val watchedDate: LocalDate?,
-    val userRating: Int?,
-    val notes: String?,
     val addedDate: LocalDate,
 )

@@ -19,7 +19,6 @@ class StatsCalculatorTest {
         type: MediaType,
         genres: List<String>,
         date: LocalDate?,
-        rating: Int?,
     ) = UserMovie(
         entryId = id,
         movie = Movie(
@@ -33,17 +32,15 @@ class StatsCalculatorTest {
         ),
         status = Status.WATCHED,
         watchedDate = date,
-        rating = rating,
-        notes = null,
         addedDate = LocalDate.of(2026, 1, 1),
     )
 
     private val sample = listOf(
-        watched(1, MediaType.MOVIE, listOf("Action", "Sci-Fi"), LocalDate.of(2026, 6, 10), rating = 9),
-        watched(2, MediaType.MOVIE, listOf("Action", "Sci-Fi"), LocalDate.of(2026, 5, 1), rating = 10),
-        watched(3, MediaType.TV, listOf("Drama"), LocalDate.of(2025, 12, 1), rating = 6),
-        // Watched but with no date and no rating: counts in totals, excluded from month and rating charts.
-        watched(4, MediaType.TV, listOf("Action", "Drama"), date = null, rating = null),
+        watched(1, MediaType.MOVIE, listOf("Action", "Sci-Fi"), LocalDate.of(2026, 6, 10)),
+        watched(2, MediaType.MOVIE, listOf("Action", "Sci-Fi"), LocalDate.of(2026, 5, 1)),
+        watched(3, MediaType.TV, listOf("Drama"), LocalDate.of(2025, 12, 1)),
+        // Watched but with no date: counts in totals, excluded from the month chart.
+        watched(4, MediaType.TV, listOf("Action", "Drama"), date = null),
     )
 
     @Test
@@ -88,17 +85,5 @@ class StatsCalculatorTest {
         // Action appears 3 times; Drama and Sci-Fi tie at 2, so Drama sorts first.
         assertEquals(listOf("Action", "Drama", "Sci-Fi"), stats.topGenres.map { it.genre })
         assertEquals(listOf(3, 2, 2), stats.topGenres.map { it.count })
-    }
-
-    @Test
-    fun `rating buckets place each rating on its half star`() {
-        val stats = StatsCalculator.compute(sample, watchlistCount = 0, today = today)
-
-        assertEquals(10, stats.ratingBuckets.size)
-        // Stored ratings 9, 10, 6 map to 4.5, 5.0 and 3.0 stars; the unrated item is ignored.
-        assertEquals(1, stats.ratingBuckets.first { it.stars == 4.5f }.count)
-        assertEquals(1, stats.ratingBuckets.first { it.stars == 5.0f }.count)
-        assertEquals(1, stats.ratingBuckets.first { it.stars == 3.0f }.count)
-        assertEquals(0, stats.ratingBuckets.first { it.stars == 0.5f }.count)
     }
 }

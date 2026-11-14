@@ -1,29 +1,68 @@
 package com.mohdk.watched.ui.library
 
 import com.mohdk.watched.domain.model.UserMovie
-import java.time.LocalDate
+
+/** Decade a release year falls in, e.g. 1994 -> 1990. */
+fun decadeOf(year: Int): Int = year / 10 * 10
 
 /**
- * Apply the active genre filter, the title query, and the sort order to a library list. Pure, so
- * the LibraryViewModel just calls it and it can be unit tested on its own.
+ * Apply the media type, genre, decade and language filters, the title query, and the sort order to a library
+ * list. Pure, so the LibraryViewModel just calls it and it can be unit tested on its own.
  */
 fun filterAndSort(
     source: List<UserMovie>,
-    genre: String?,
+    filter: LibraryFilter,
     query: String,
     sort: SortOrder,
+    ascending: Boolean = sort.defaultAscending,
 ): List<UserMovie> {
     val q = query.trim()
     return source
-        .filter { genre == null || genre in it.movie.genres }
+        .filter { matchesFilter(it, filter) }
         .filter { q.isBlank() || it.movie.title.contains(q, ignoreCase = true) }
-        .sortedWith(comparatorFor(sort))
+        .sortedWith(comparatorFor(sort, ascending))
 }
 
-/** Sort comparator for each [SortOrder]. Unrated and unwatched titles sort to the bottom. */
-fun comparatorFor(order: SortOrder): Comparator<UserMovie> = when (order) {
-    SortOrder.DATE_ADDED -> compareByDescending { it.addedDate }
-    SortOrder.WATCH_DATE -> compareByDescending { it.watchedDate ?: LocalDate.MIN }
-    SortOrder.RATING -> compareByDescending { it.rating ?: -1 }
-    SortOrder.TITLE -> compareBy { it.movie.title.lowercase() }
+private fun matchesFilter(item: UserMovie, filter: LibraryFilter): Boolean {
+    if (filter.type != null && item.movie.mediaType != filter.type) return false
+    if (!item.movie.genres.containsAll(filter.genres)) return false
+    if (filter.decade != null && item.movie.year?.let(::decadeOf) != filter.decade) return false
+    if (filter.language != null && item.movie.language != filter.language) return false
+    return true
 }
+
+/**
+ * Sort comparator for each [SortOrder] in the given direction. Titles with nothing to sort on
+ * (no watch date, no year) always go last, whichever way the list runs.
+ */
+fun comparatorFor(order: SortOrder, ascending: Boolean = order.defaultAscending): Comparator<UserMovie> =
+    when (order) {
+        SortOrder.DATE_ADDED -> byKey(ascending) { it.addedDate }
+        SortOrder.WATCH_DATE -> byKey(ascending) { it.watchedDate }
+        SortOrder.TITLE -> byKey(ascending) { it.movie.title.lowercase() }
+        SortOrder.YEAR -> byKey(ascending) { it.movie.year }
+    }
+
+private fun <K : Comparable<K>> byKey(ascending: Boolean, key: (UserMovie) -> K?): Comparator<UserMovie> =
+    Comparator { a, b ->
+        val ka = key(a)
+        val kb = key(b)
+        when {
+            ka == null && kb == null -> 0
+            ka == null -> 1
+            kb == null -> -1
+            ascending -> ka.compareTo(kb)
+            else -> kb.compareTo(ka)
+        }
+    }
+
+/** The most recently watched titles, newest first, for the home carousel. */
+fun recentlyWatched(watched: List<UserMovie>, limit: Int): List<UserMovie> =
+    watched
+        .filter { it.watchedDate != null }
+        .sortedWith(
+            compareByDescending<UserMovie> { it.watchedDate }
+                .thenByDescending { it.addedDate }
+                .thenByDescending { it.entryId },
+        )
+        .take(limit)

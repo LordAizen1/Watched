@@ -48,19 +48,18 @@ interface MovieRepository {
 
     /**
      * Add or move a movie to [status]. Caches the movie snapshot and upserts a single
-     * entry per tmdbId. Marking watched stamps today's date if it was not set; rating and
-     * notes are left for the user to fill in later.
+     * entry per tmdbId. Marking watched stamps today's date if it was not set.
      */
     suspend fun addToLibrary(movie: Movie, status: Status)
 
-    /** Set the user's rating (1..10, half-star = 1 unit) for an entry, or null to clear it. */
-    suspend fun updateRating(entryId: Long, rating: Int?)
-
-    /** Set the user's free-text notes for an entry, or null when blank. */
-    suspend fun updateNotes(entryId: Long, notes: String?)
-
-    /** Move an entry between Watched and Watchlist (keeps rating and notes). */
+    /** Move an entry between Watched and Watchlist . */
     suspend fun updateStatus(entryId: Long, status: Status)
+
+    /**
+     * Look up and save the original language of any logged title that has none yet. Safe to call
+     * on every launch: it only touches titles still missing one, and stops quietly when offline.
+     */
+    suspend fun fillMissingLanguages()
 
     /** Delete an entry from the library. */
     suspend fun removeFromLibrary(entryId: Long)

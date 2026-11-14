@@ -33,7 +33,7 @@ import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.UserMovie
 
 /**
- * Grid item: rounded poster (2:3) + title + purple star row. Tap opens the detail; long-press
+ * Grid item: rounded poster (2:3) + title + year. Tap opens the detail; long-press
  * reports the poster's on-screen bounds so the screen can show a context menu over it.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -96,16 +96,12 @@ fun PosterCard(
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
         )
-        if (item.rating != null) {
-            StarRating(rating = item.rating, starSize = 13.dp)
-        } else {
-            // Keep card heights aligned in the grid when there is no rating (watchlist).
-            Text(
-                text = item.movie.year?.toString() ?: " ",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 1.dp),
-            )
-        }
+        // A blank fallback keeps every card the same height in the grid.
+        Text(
+            text = item.movie.year?.toString() ?: " ",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 1.dp),
+        )
     }
 }
