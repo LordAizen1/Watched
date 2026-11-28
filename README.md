@@ -10,6 +10,19 @@ on the device, and lets me log something in a few seconds.
 | --- | --- | --- | --- |
 | ![Library](screenshots/library.jpg) | ![Where to watch](screenshots/where-to-watch.jpg) | ![Watching](screenshots/watching.jpg) | ![Filters](screenshots/filters.jpg) |
 
+## Download
+
+Get the APK from the [latest release](https://github.com/LordAizen1/Watched/releases/latest).
+It needs Android 7.0 or newer.
+
+1. Download the `.apk` file on your phone and open it.
+2. Android asks you to allow installs from your browser or file app. Allow it.
+3. If Play Protect warns that it does not know the developer, choose to install anyway.
+
+Updates are not automatic. Download the newer APK and install it over the one you have.
+Your library lives only on your phone, so export a backup (Profile, then Backup) before
+you uninstall the app or switch phones.
+
 ## The problem
 
 I watch a fair amount of films and series, and I kept losing track. My "watchlist" was
@@ -51,6 +64,7 @@ architecture and the small UX details instead of just bolting features on.
 - A Stats screen: your totals (this year, all time, watchlist), a movies vs series split,
   a watched-per-month chart, and your top genres, all drawn by hand in Compose with no
   charting library. It ends on a movie quote that rotates daily.
+- Export the library to a file and import it again, on the same phone or a new one.
 - Works offline. The library is stored on the device, and episode counts, streaming
   services and posters are cached once they have been loaded.
 
@@ -90,9 +104,9 @@ You need Android Studio and a free API key from
 The code is split the way I think about it:
 
 - `data` holds Room (`local`), the TMDB client (`remote`), the repository that joins them
-  (`repo`), the profile store (`profile`) and the country lookup (`region`). The
-  repository is the one place that decides what comes from the network and what comes from
-  the database. Nothing above it knows the difference.
+  (`repo`), backup files (`backup`), the profile store (`profile`) and the country lookup
+  (`region`). The repository is the one place that decides what comes from the network and
+  what comes from the database. Nothing above it knows the difference.
 - `domain` is plain Kotlin: the models the UI speaks in, plus the logic for episode
   progress, streaming service listings and stats.
 - `ui` has a package per screen (library, search, detail, stats, profile) plus shared
