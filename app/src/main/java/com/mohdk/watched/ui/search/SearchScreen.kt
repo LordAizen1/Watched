@@ -19,8 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -234,6 +236,13 @@ private fun SearchResultRow(
             inactiveIcon = Icons.Outlined.BookmarkBorder,
             contentDescription = "Add to watchlist",
             onClick = { onAdd(Status.WATCHLIST) },
+        )
+        AddButton(
+            active = status == Status.WATCHING,
+            activeIcon = Icons.Filled.PlayCircle,
+            inactiveIcon = Icons.Outlined.PlayCircle,
+            contentDescription = "Mark as watching",
+            onClick = { onAdd(Status.WATCHING) },
         )
         AddButton(
             active = status == Status.WATCHED,

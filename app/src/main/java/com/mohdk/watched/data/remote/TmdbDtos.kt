@@ -31,11 +31,32 @@ data class TmdbMediaDto(
     @SerialName("original_language") val originalLanguage: String? = null,
 )
 
-/** The slice of a TMDB movie or show details response we use to fill in a missing language. */
+/**
+ * The slice of a TMDB movie or show details response the app reads: the language for both, and the
+ * season and episode facts that only shows have.
+ */
 @Serializable
 data class TmdbDetailDto(
     val id: Int,
     @SerialName("original_language") val originalLanguage: String? = null,
+    val status: String? = null,
+    val seasons: List<TmdbSeasonDto> = emptyList(),
+    @SerialName("last_episode_to_air") val lastEpisodeToAir: TmdbEpisodeDto? = null,
+    @SerialName("next_episode_to_air") val nextEpisodeToAir: TmdbEpisodeDto? = null,
+)
+
+@Serializable
+data class TmdbSeasonDto(
+    @SerialName("season_number") val seasonNumber: Int = 0,
+    @SerialName("episode_count") val episodeCount: Int = 0,
+    @SerialName("air_date") val airDate: String? = null,
+)
+
+@Serializable
+data class TmdbEpisodeDto(
+    @SerialName("season_number") val seasonNumber: Int = 0,
+    @SerialName("episode_number") val episodeNumber: Int = 0,
+    @SerialName("air_date") val airDate: String? = null,
 )
 
 /** Maps a TMDB result to the domain [Movie] for the given [type]. */

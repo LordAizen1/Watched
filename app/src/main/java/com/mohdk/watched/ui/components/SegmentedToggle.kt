@@ -45,7 +45,8 @@ fun <T> SegmentedToggle(
     modifier: Modifier = Modifier,
 ) {
     val count = options.size
-    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    // -1 when [selected] matches no option (a title not in any list yet): then no pill is drawn.
+    val selectedIndex = options.indexOfFirst { it.first == selected }
 
     BoxWithConstraints(
         modifier = modifier
@@ -57,20 +58,22 @@ fun <T> SegmentedToggle(
         val segmentWidth = maxWidth / count
         val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
         val offsetPx by animateFloatAsState(
-            targetValue = segmentWidthPx * selectedIndex,
+            targetValue = segmentWidthPx * selectedIndex.coerceAtLeast(0),
             animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             label = "segmentOffset",
         )
 
         // Sliding pill behind the labels.
-        Box(
-            modifier = Modifier
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .graphicsLayer { translationX = offsetPx }
-                .clip(RoundedCornerShape(9.dp))
-                .background(MaterialTheme.colorScheme.primary),
-        )
+        if (selectedIndex >= 0) {
+            Box(
+                modifier = Modifier
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .graphicsLayer { translationX = offsetPx }
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+            )
+        }
 
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEach { (value, label) ->

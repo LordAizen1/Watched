@@ -30,4 +30,6 @@ data class UserMovie(
     val status: Status,
     val watchedDate: LocalDate?,
     val addedDate: LocalDate,
+    // Series only: the last episode finished. Null until the user logs one.
+    val progress: Progress? = null,
 )

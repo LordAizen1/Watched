@@ -22,6 +22,8 @@ data class UserMovieView(
     val synopsis: String?,
     val genres: List<String>,
     val originalLanguage: String?,
+    val progressSeason: Int?,
+    val progressEpisode: Int?,
 )
 
 /** Lightweight key + status, used to light up the add buttons on search results. */

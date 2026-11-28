@@ -2,6 +2,7 @@ package com.mohdk.watched.ui.library
 
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Profile
+import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
 
@@ -22,7 +23,7 @@ fun SortOrder.directionLabel(ascending: Boolean): String = when (this) {
     else -> if (ascending) "Oldest first" else "Newest first"
 }
 
-/** Watchlist titles have no watch date, so that sort is only offered on the Watched tab. */
+/** Only watched titles have a watch date, so that sort is only offered on the Watched tab. */
 fun sortOptionsFor(tab: Status): List<SortOrder> =
     SortOrder.entries.filter { tab == Status.WATCHED || it != SortOrder.WATCH_DATE }
 
@@ -57,6 +58,8 @@ data class LibraryUiState(
     // The last few titles watched, shown in the carousel on the Watched tab.
     val featured: List<UserMovie> = emptyList(),
     val grid: List<UserMovie> = emptyList(),
+    // Episode facts by TV id, for the progress shown on the Watching tab.
+    val shows: Map<Int, ShowInfo> = emptyMap(),
     // How many titles the tab holds before any search or filter, to tell "empty" from "no match".
     val tabTotal: Int = 0,
     val profile: Profile = Profile("Guest", null),

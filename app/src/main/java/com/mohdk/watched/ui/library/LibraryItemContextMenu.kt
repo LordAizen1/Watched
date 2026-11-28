@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +51,8 @@ import androidx.compose.ui.window.PopupProperties
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
 import com.mohdk.watched.ui.components.MoviePoster
+import com.mohdk.watched.ui.components.actionLabel
+import com.mohdk.watched.ui.components.icon
 import kotlin.math.roundToInt
 
 /**
@@ -158,10 +158,6 @@ fun LibraryItemContextMenu(
             val maxX = (windowW - menuWidthPx - marginPx).coerceAtLeast(marginPx)
             val menuX = (posterCenterX - menuWidthPx / 2f).coerceIn(marginPx, maxX)
 
-            val target = if (item.status == Status.WATCHED) Status.WATCHLIST else Status.WATCHED
-            val moveLabel = if (target == Status.WATCHLIST) "Move to Watchlist" else "Mark as watched"
-            val moveIcon = if (target == Status.WATCHLIST) Icons.Filled.Bookmark else Icons.Filled.CheckCircle
-
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -171,13 +167,16 @@ fun LibraryItemContextMenu(
                     .onGloballyPositioned { menuHeight = it.size.height },
             ) {
                 androidx.compose.foundation.layout.Column {
-                    MenuRow(
-                        label = moveLabel,
-                        icon = moveIcon,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        onClick = { onMove(target) },
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    // One row for each list the title is not on.
+                    Status.entries.filter { it != item.status }.forEach { target ->
+                        MenuRow(
+                            label = target.actionLabel,
+                            icon = target.icon,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            onClick = { onMove(target) },
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    }
                     MenuRow(
                         label = "Remove",
                         icon = Icons.Outlined.DeleteOutline,

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mohdk.watched.data.profile.ProfileRepository
 import com.mohdk.watched.data.repo.MovieRepository
 import com.mohdk.watched.domain.model.MediaType
+import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.languageName
 import com.mohdk.watched.domain.model.UserMovie
@@ -14,6 +15,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -33,25 +38,52 @@ class LibraryViewModel @Inject constructor(
         val ascending: Boolean = SortOrder.DATE_ADDED.defaultAscending,
     )
 
-    private val tab = MutableStateFlow(Status.WATCHED)
+    // Null until the opening tab is chosen from what is in the library.
+    private val tab = MutableStateFlow<Status?>(null)
     private val controls = MutableStateFlow(Controls())
 
-    // Combine the two library flows first so the main combine stays within five inputs.
-    private val library: Flow<Pair<List<UserMovie>, List<UserMovie>>> =
+    private data class Library(
+        val watching: List<UserMovie>,
+        val watchlist: List<UserMovie>,
+        val watched: List<UserMovie>,
+        val shows: Map<Int, ShowInfo>,
+    )
+
+    // Combine the library flows first so the main combine stays within five inputs.
+    private val library: Flow<Library> =
         combine(
-            repository.observeLibrary(Status.WATCHED),
+            repository.observeLibrary(Status.WATCHING),
             repository.observeLibrary(Status.WATCHLIST),
-        ) { watched, watchlist -> watched to watchlist }
+            repository.observeLibrary(Status.WATCHED),
+            repository.observeShows(),
+        ) { watching, watchlist, watched, shows -> Library(watching, watchlist, watched, shows) }
 
     init {
+        // Open on Watching when something is in progress, otherwise on Watched. Decided once, so
+        // the tab does not jump away later when the last show is finished.
+        viewModelScope.launch {
+            val watching = repository.observeLibrary(Status.WATCHING).first()
+            tab.compareAndSet(null, if (watching.isEmpty()) Status.WATCHED else Status.WATCHING)
+        }
         // Titles saved before language was tracked get it filled in from TMDB, once, in the
         // background. New titles already carry it, so this is a quick no-op after the first run.
         viewModelScope.launch { repository.fillMissingLanguages() }
+        // A series newly added to Watching gets its episode counts straight away.
+        viewModelScope.launch {
+            repository.observeLibrary(Status.WATCHING)
+                .map { items -> items.map { it.movie.key }.toSet() }
+                .distinctUntilChanged()
+                .collect { repository.refreshWatchingShows() }
+        }
     }
 
     val uiState: StateFlow<LibraryUiState> =
-        combine(library, tab, controls, profileRepository.profile) { (watched, watchlist), tab, controls, profile ->
-            val source = if (tab == Status.WATCHED) watched else watchlist
+        combine(library, tab.filterNotNull(), controls, profileRepository.profile) { library, tab, controls, profile ->
+            val source = when (tab) {
+                Status.WATCHING -> library.watching
+                Status.WATCHLIST -> library.watchlist
+                Status.WATCHED -> library.watched
+            }
 
             // The sheet only offers genres and decades that exist for the chosen media type, and a
             // selection that no longer exists (type changed, or tab switched) is dropped.
@@ -69,8 +101,8 @@ class LibraryViewModel @Inject constructor(
                 language = controls.filter.language?.takeIf { it in availableLanguages },
             )
 
-            // Watchlist titles have no watch date, so that sort only applies on the Watched tab.
-            val sort = if (tab == Status.WATCHLIST && controls.sort == SortOrder.WATCH_DATE) {
+            // Only watched titles have a watch date, so that sort only applies on the Watched tab.
+            val sort = if (tab != Status.WATCHED && controls.sort == SortOrder.WATCH_DATE) {
                 SortOrder.DATE_ADDED
             } else {
                 controls.sort
@@ -86,7 +118,8 @@ class LibraryViewModel @Inject constructor(
                 availableLanguages = availableLanguages,
                 sort = sort,
                 ascending = ascending,
-                featured = recentlyWatched(watched, FEATURED_COUNT),
+                featured = recentlyWatched(library.watched, FEATURED_COUNT),
+                shows = library.shows,
                 grid = filterAndSort(source, filter, controls.query, sort, ascending),
                 tabTotal = source.size,
                 profile = profile,
@@ -139,6 +172,11 @@ class LibraryViewModel @Inject constructor(
 
     fun moveStatus(entryId: Long, status: Status) {
         viewModelScope.launch { repository.updateStatus(entryId, status) }
+    }
+
+    /** Called when the screen comes to the front. Only shows older than a day are fetched. */
+    fun refreshShows() {
+        viewModelScope.launch { repository.refreshWatchingShows() }
     }
 
     fun removeEntry(entryId: Long) {

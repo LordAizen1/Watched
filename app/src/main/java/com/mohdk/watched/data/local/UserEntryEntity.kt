@@ -34,4 +34,7 @@ data class UserEntryEntity(
     val status: Status,
     val watchedDate: LocalDate?,
     val addedDate: LocalDate,
+    // Series progress (last episode finished). Both null until the user logs one.
+    val progressSeason: Int? = null,
+    val progressEpisode: Int? = null,
 )

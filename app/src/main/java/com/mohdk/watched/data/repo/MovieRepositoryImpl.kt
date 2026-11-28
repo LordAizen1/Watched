@@ -1,6 +1,7 @@
 package com.mohdk.watched.data.repo
 
 import com.mohdk.watched.data.local.MovieSnapshotDao
+import com.mohdk.watched.data.local.ShowInfoDao
 import com.mohdk.watched.data.local.UserEntryDao
 import com.mohdk.watched.data.local.UserEntryEntity
 import com.mohdk.watched.data.remote.TmdbApi
@@ -8,6 +9,8 @@ import com.mohdk.watched.data.remote.toMovie
 import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Movie
+import com.mohdk.watched.domain.model.Progress
+import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
@@ -25,6 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val POPULAR_TTL_MS = 30 * 60 * 1000L
+private const val SHOW_TTL_MS = 24 * 60 * 60 * 1000L
 
 /**
  * The real source of truth. Search and trending hit TMDB (movies and shows together); the
@@ -36,7 +40,11 @@ class MovieRepositoryImpl @Inject constructor(
     private val tmdbApi: TmdbApi,
     private val snapshotDao: MovieSnapshotDao,
     private val entryDao: UserEntryDao,
+    private val showDao: ShowInfoDao,
 ) : MovieRepository {
+
+    // One refresh at a time, so two screens asking together do not fetch the same show twice.
+    private val showMutex = Mutex()
 
     // In-memory cache for the popular list, per media type. This repo is a @Singleton, so it
     // lives for the app process and spares a network call on every Search re-entry / app resume.
@@ -103,12 +111,7 @@ class MovieRepositoryImpl @Inject constructor(
         snapshotDao.upsert(movie.toSnapshot(cachedAt = System.currentTimeMillis()))
         val today = LocalDate.now()
         val existing = entryDao.getByKey(movie.tmdbId, movie.mediaType)
-        val entry = existing?.copy(
-            status = status,
-            // Keep an existing watch date; only stamp one when moving to watched without one.
-            watchedDate = if (status == Status.WATCHED) existing.watchedDate ?: today
-            else existing.watchedDate,
-        ) ?: UserEntryEntity(
+        val entry = existing?.movedTo(status, today) ?: UserEntryEntity(
             tmdbId = movie.tmdbId,
             mediaType = movie.mediaType,
             status = status,
@@ -122,12 +125,59 @@ class MovieRepositoryImpl @Inject constructor(
 
     override suspend fun updateStatus(entryId: Long, status: Status) {
         val entry = entryDao.getById(entryId) ?: return
-        val watchedDate = when (status) {
-            // Stamp a watch date when moving to watched (keep an existing one); clear it for watchlist.
-            Status.WATCHED -> entry.watchedDate ?: LocalDate.now()
-            Status.WATCHLIST -> null
+        entryDao.upsert(entry.movedTo(status, LocalDate.now()))
+    }
+
+    /**
+     * The rules for changing lists, shared by adding and moving:
+     * only Watched carries a watch date (an existing one is kept, otherwise today), and starting
+     * a finished title again is a rewatch, so its episode progress starts over.
+     */
+    private fun UserEntryEntity.movedTo(target: Status, today: LocalDate): UserEntryEntity {
+        val rewatch = status == Status.WATCHED && target == Status.WATCHING
+        return copy(
+            status = target,
+            watchedDate = if (target == Status.WATCHED) watchedDate ?: today else null,
+            progressSeason = if (rewatch) null else progressSeason,
+            progressEpisode = if (rewatch) null else progressEpisode,
+        )
+    }
+
+    override fun observeShows(): Flow<Map<Int, ShowInfo>> =
+        showDao.observeAll().map { rows -> rows.associate { it.tmdbId to it.toShowInfo() } }
+
+    override suspend fun refreshShow(tmdbId: Int) {
+        showMutex.withLock { fetchShowIfStale(tmdbId) }
+    }
+
+    override suspend fun refreshWatchingShows() {
+        showMutex.withLock {
+            for (tmdbId in entryDao.getWatchingShowIds()) {
+                if (!fetchShowIfStale(tmdbId)) break
+            }
         }
-        entryDao.upsert(entry.copy(status = status, watchedDate = watchedDate))
+    }
+
+    /** Returns false when there is no network, so a caller with more shows can stop trying. */
+    private suspend fun fetchShowIfStale(tmdbId: Int): Boolean {
+        val now = System.currentTimeMillis()
+        val cached = showDao.get(tmdbId)
+        if (cached != null && now - cached.fetchedAt < SHOW_TTL_MS) return true
+        try {
+            showDao.upsert(tmdbApi.tvDetails(tmdbId).toShowInfoEntity(tmdbId, now))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            // Keep the cached copy; the next refresh tries again.
+        } catch (e: IOException) {
+            return false
+        }
+        return true
+    }
+
+    override suspend fun setProgress(entryId: Long, progress: Progress) {
+        val entry = entryDao.getById(entryId) ?: return
+        entryDao.upsert(entry.copy(progressSeason = progress.season, progressEpisode = progress.episode))
     }
 
     override suspend fun fillMissingLanguages() {

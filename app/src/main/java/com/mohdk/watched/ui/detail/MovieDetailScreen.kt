@@ -15,10 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,9 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mohdk.watched.domain.model.MediaType
+import com.mohdk.watched.domain.model.Progress
+import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.ui.components.MoviePoster
+import com.mohdk.watched.ui.components.SegmentedToggle
+import com.mohdk.watched.ui.components.listName
+import com.mohdk.watched.ui.components.statusOptions
 import com.mohdk.watched.ui.theme.InstrumentSerif
 import java.time.format.DateTimeFormatter
 
@@ -59,6 +61,7 @@ fun MovieDetailScreen(
     viewModel: MovieDetailViewModel = hiltViewModel(),
 ) {
     val detail by viewModel.title.collectAsStateWithLifecycle()
+    val show by viewModel.show.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
@@ -104,6 +107,8 @@ fun MovieDetailScreen(
         } else {
             DetailContent(
                 detail = current,
+                show = show,
+                onSetProgress = viewModel::setProgress,
                 onMoveStatus = viewModel::moveStatus,
                 onRemove = { showRemoveConfirm = true },
                 onAdd = viewModel::add,
@@ -138,6 +143,8 @@ fun MovieDetailScreen(
 @Composable
 private fun DetailContent(
     detail: TitleDetail,
+    show: ShowInfo?,
+    onSetProgress: (Progress) -> Unit,
     onMoveStatus: (Status) -> Unit,
     onRemove: () -> Unit,
     onAdd: (Status) -> Unit,
@@ -160,11 +167,7 @@ private fun DetailContent(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                val label = when (entry?.status) {
-                    Status.WATCHED -> "WATCHED"
-                    Status.WATCHLIST -> "WATCHLIST"
-                    null -> "NOT IN LIBRARY"
-                }
+                val label = entry?.status?.listName?.uppercase() ?: "NOT IN LIBRARY"
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
@@ -206,6 +209,32 @@ private fun DetailContent(
             }
         }
 
+        // One control for adding and moving: tap the list this title belongs on.
+        Section(title = if (entry == null) "Add to your library" else "Your list") {
+            SegmentedToggle<Status?>(
+                options = statusOptions,
+                selected = entry?.status,
+                onSelect = { target ->
+                    when {
+                        target == null || target == entry?.status -> Unit
+                        entry == null -> onAdd(target)
+                        else -> onMoveStatus(target)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        if (entry?.status == Status.WATCHING && movie.mediaType == MediaType.TV) {
+            Section(title = "Progress") {
+                ProgressSection(
+                    progress = entry.progress ?: Progress.START,
+                    show = show,
+                    onSetProgress = onSetProgress,
+                )
+            }
+        }
+
         movie.synopsis?.let {
             Section(title = "Overview") {
                 Text(
@@ -216,40 +245,14 @@ private fun DetailContent(
             }
         }
 
-        if (entry == null) {
-            // Not logged yet: let the user decide and add it from here.
-            Section(title = "Add to your library") {
-                Button(
-                    onClick = { onAdd(Status.WATCHLIST) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Filled.Bookmark, contentDescription = null)
-                    Text("  Add to Watchlist")
-                }
-                OutlinedButton(
-                    onClick = { onAdd(Status.WATCHED) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Filled.CheckCircle, contentDescription = null)
-                    Text("  Mark as watched")
-                }
-            }
-        } else {
-            Section(title = "Manage") {
-                val target = if (entry.status == Status.WATCHED) Status.WATCHLIST else Status.WATCHED
-                val moveLabel = if (target == Status.WATCHLIST) "Move to Watchlist" else "Mark as watched"
-                OutlinedButton(
-                    onClick = { onMoveStatus(target) },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(moveLabel) }
-                OutlinedButton(
-                    onClick = onRemove,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) { Text("Remove from library") }
-            }
+        if (entry != null) {
+            OutlinedButton(
+                onClick = onRemove,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) { Text("Remove from library") }
         }
     }
 }

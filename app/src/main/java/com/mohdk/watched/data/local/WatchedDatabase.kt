@@ -5,12 +5,13 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    entities = [MovieSnapshotEntity::class, UserEntryEntity::class],
-    version = 5,
+    entities = [MovieSnapshotEntity::class, UserEntryEntity::class, ShowInfoEntity::class],
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class WatchedDatabase : RoomDatabase() {
     abstract fun movieSnapshotDao(): MovieSnapshotDao
     abstract fun userEntryDao(): UserEntryDao
+    abstract fun showInfoDao(): ShowInfoDao
 }

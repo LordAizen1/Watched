@@ -76,3 +76,27 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
         db.execSQL("ALTER TABLE `movie_snapshots` ADD COLUMN `originalLanguage` TEXT")
     }
 }
+
+/**
+ * v5 -> v6: episode tracking. Adds the two nullable progress columns to `user_entries` and creates
+ * the `show_info` cache. The new Watching status needs no change, since status is stored as text.
+ */
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `user_entries` ADD COLUMN `progressSeason` INTEGER")
+        db.execSQL("ALTER TABLE `user_entries` ADD COLUMN `progressEpisode` INTEGER")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `show_info` (" +
+                "`tmdbId` INTEGER NOT NULL, " +
+                "`seasons` TEXT NOT NULL, " +
+                "`lastSeason` INTEGER, " +
+                "`lastEpisode` INTEGER, " +
+                "`nextSeason` INTEGER, " +
+                "`nextEpisode` INTEGER, " +
+                "`nextAirDate` INTEGER, " +
+                "`ended` INTEGER NOT NULL, " +
+                "`fetchedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`tmdbId`))"
+        )
+    }
+}

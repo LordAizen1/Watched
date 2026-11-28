@@ -17,6 +17,7 @@ interface UserEntryDao {
         """
         SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
                e.addedDate AS addedDate,
+               e.progressSeason AS progressSeason, e.progressEpisode AS progressEpisode,
                s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
                s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres,
                s.originalLanguage AS originalLanguage
@@ -32,6 +33,7 @@ interface UserEntryDao {
         """
         SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
                e.addedDate AS addedDate,
+               e.progressSeason AS progressSeason, e.progressEpisode AS progressEpisode,
                s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
                s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres,
                s.originalLanguage AS originalLanguage
@@ -46,6 +48,7 @@ interface UserEntryDao {
         """
         SELECT e.id AS entryId, e.status AS status, e.watchedDate AS watchedDate,
                e.addedDate AS addedDate,
+               e.progressSeason AS progressSeason, e.progressEpisode AS progressEpisode,
                s.tmdbId AS tmdbId, s.mediaType AS mediaType, s.title AS title,
                s.year AS year, s.posterPath AS posterPath, s.synopsis AS synopsis, s.genres AS genres,
                s.originalLanguage AS originalLanguage
@@ -64,6 +67,10 @@ interface UserEntryDao {
 
     @Query("SELECT * FROM user_entries WHERE id = :id")
     suspend fun getById(id: Long): UserEntryEntity?
+
+    /** TV ids of the series in the Watching list, the ones whose episode facts need to be fresh. */
+    @Query("SELECT tmdbId FROM user_entries WHERE status = 'WATCHING' AND mediaType = 'TV'")
+    suspend fun getWatchingShowIds(): List<Int>
 
     @Query("DELETE FROM user_entries WHERE id = :id")
     suspend fun deleteById(id: Long)

@@ -3,6 +3,8 @@ package com.mohdk.watched.data.repo
 import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Movie
+import com.mohdk.watched.domain.model.Progress
+import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
@@ -46,13 +48,28 @@ interface MovieRepository {
     /** Current status of every logged title by key, for reflecting state on search results. */
     fun observeLibraryStatuses(): Flow<Map<MediaKey, Status>>
 
+    /** Cached episode facts for every series we have them for, keyed by TV id. */
+    fun observeShows(): Flow<Map<Int, ShowInfo>>
+
+    /**
+     * Fetch episode facts for one series if there are none or they are more than a day old.
+     * Stops quietly when offline, keeping whatever is cached.
+     */
+    suspend fun refreshShow(tmdbId: Int)
+
+    /** [refreshShow] for every series in the Watching list. */
+    suspend fun refreshWatchingShows()
+
+    /** Save where the user is in a series. */
+    suspend fun setProgress(entryId: Long, progress: Progress)
+
     /**
      * Add or move a movie to [status]. Caches the movie snapshot and upserts a single
      * entry per tmdbId. Marking watched stamps today's date if it was not set.
      */
     suspend fun addToLibrary(movie: Movie, status: Status)
 
-    /** Move an entry between Watched and Watchlist . */
+    /** Move an entry between the Watching, Watchlist and Watched lists . */
     suspend fun updateStatus(entryId: Long, status: Status)
 
     /**

@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +34,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.UserMovie
+
+/** Series progress drawn on a card. [fraction] is null when episode counts are unknown. */
+data class PosterProgress(
+    val label: String,
+    val fraction: Float?,
+)
 
 /**
  * Grid item: rounded poster (2:3) + title + year. Tap opens the detail; long-press
@@ -43,6 +52,7 @@ fun PosterCard(
     onClick: () -> Unit,
     onLongPress: (Rect) -> Unit,
     modifier: Modifier = Modifier,
+    progress: PosterProgress? = null,
 ) {
     var posterBounds by remember { mutableStateOf(Rect.Zero) }
 
@@ -86,6 +96,22 @@ fun PosterCard(
                     .background(MaterialTheme.colorScheme.primary)
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             )
+            progress?.fraction?.let { fraction ->
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .background(Color.Black.copy(alpha = 0.6f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
+                }
+            }
         }
         Text(
             text = item.movie.title,
@@ -98,9 +124,11 @@ fun PosterCard(
         )
         // A blank fallback keeps every card the same height in the grid.
         Text(
-            text = item.movie.year?.toString() ?: " ",
+            text = progress?.label ?: item.movie.year?.toString() ?: " ",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(bottom = 1.dp),
         )
     }

@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
@@ -81,6 +82,7 @@ import com.mohdk.watched.ui.components.PosterCardSkeleton
 import com.mohdk.watched.ui.components.ProfileAvatar
 import com.mohdk.watched.ui.components.SearchField
 import com.mohdk.watched.ui.components.SegmentedToggle
+import com.mohdk.watched.ui.components.statusOptions
 import kotlinx.coroutines.delay
 
 private const val AUTO_SLIDE_MS = 5_000L
@@ -111,6 +113,11 @@ fun LibraryScreen(
     var pendingRemove by remember { mutableStateOf<UserMovie?>(null) }
     var contextTarget by remember { mutableStateOf<Pair<UserMovie, Rect>?>(null) }
     var showFilters by remember { mutableStateOf(false) }
+    // Picks up newly aired episodes when the app comes back to the front.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshShows()
+        onPauseOrDispose { }
+    }
     val gridBlur by animateDpAsState(
         targetValue = if (contextTarget != null) 18.dp else 0.dp,
         label = "gridBlur",
@@ -186,18 +193,19 @@ fun LibraryScreen(
                         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        val watched = ui.tab == Status.WATCHED
                         val narrowed = ui.isSearching || ui.filter.isActive
                         EmptyState(
                             title = when {
                                 narrowed -> "No matches"
-                                watched -> "Nothing logged yet"
+                                ui.tab == Status.WATCHING -> "Nothing in progress"
+                                ui.tab == Status.WATCHED -> "Nothing logged yet"
                                 else -> "Your watchlist is empty"
                             },
                             subtitle = when {
                                 ui.isSearching -> "No titles here match \"${ui.query.trim()}\"."
                                 ui.filter.isActive -> "No titles match these filters."
-                                watched -> "Search to add your first watched movie."
+                                ui.tab == Status.WATCHING -> "Mark a title as watching to track it here."
+                                ui.tab == Status.WATCHED -> "Search to add your first watched movie."
                                 else -> "Add movies you want to get to."
                             },
                         )
@@ -215,6 +223,11 @@ fun LibraryScreen(
                                 onClick = { onMovieClick(movie.movie.key) },
                                 onLongPress = { rect -> contextTarget = movie to rect },
                                 modifier = Modifier.weight(1f),
+                                progress = if (ui.tab == Status.WATCHING) {
+                                    posterProgress(movie, ui.shows[movie.movie.tmdbId])
+                                } else {
+                                    null
+                                },
                             )
                         }
                         // Keep a short last row aligned to the same column width.
@@ -340,7 +353,7 @@ private fun HomeHeader(
 }
 
 /**
- * The pinned block: search + filter button, the Watched/Watchlist switch, and a quick row with the
+ * The pinned block: search + filter button, the list switch, and a quick row with the
  * sort and any active filters. The solid background hides the list as it scrolls underneath.
  */
 @Composable
@@ -378,10 +391,7 @@ private fun LibraryControls(
         }
 
         SegmentedToggle(
-            options = listOf(
-                Status.WATCHED to "Watched",
-                Status.WATCHLIST to "Watchlist",
-            ),
+            options = statusOptions,
             selected = ui.tab,
             onSelect = onSelectTab,
             modifier = Modifier.fillMaxWidth(),
