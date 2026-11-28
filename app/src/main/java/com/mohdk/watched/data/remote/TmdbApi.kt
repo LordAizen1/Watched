@@ -38,4 +38,10 @@ interface TmdbApi {
 
     @GET("tv/{id}")
     suspend fun tvDetails(@Path("id") id: Int): TmdbDetailDto
+
+    @GET("movie/{id}/watch/providers")
+    suspend fun movieProviders(@Path("id") id: Int): TmdbProvidersResponseDto
+
+    @GET("tv/{id}/watch/providers")
+    suspend fun tvProviders(@Path("id") id: Int): TmdbProvidersResponseDto
 }

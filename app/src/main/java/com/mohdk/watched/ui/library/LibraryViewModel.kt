@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mohdk.watched.data.profile.ProfileRepository
 import com.mohdk.watched.data.repo.MovieRepository
+import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
+import com.mohdk.watched.domain.model.WatchAvailability
 import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.languageName
@@ -47,6 +49,7 @@ class LibraryViewModel @Inject constructor(
         val watchlist: List<UserMovie>,
         val watched: List<UserMovie>,
         val shows: Map<Int, ShowInfo>,
+        val availability: Map<MediaKey, WatchAvailability>,
     )
 
     // Combine the library flows first so the main combine stays within five inputs.
@@ -56,7 +59,10 @@ class LibraryViewModel @Inject constructor(
             repository.observeLibrary(Status.WATCHLIST),
             repository.observeLibrary(Status.WATCHED),
             repository.observeShows(),
-        ) { watching, watchlist, watched, shows -> Library(watching, watchlist, watched, shows) }
+            repository.observeAvailability(),
+        ) { watching, watchlist, watched, shows, availability ->
+            Library(watching, watchlist, watched, shows, availability)
+        }
 
     init {
         // Open on Watching when something is in progress, otherwise on Watched. Decided once, so
@@ -68,6 +74,13 @@ class LibraryViewModel @Inject constructor(
         // Titles saved before language was tracked get it filled in from TMDB, once, in the
         // background. New titles already carry it, so this is a quick no-op after the first run.
         viewModelScope.launch { repository.fillMissingLanguages() }
+        // Where to watch is looked up for new titles as they arrive, so the filter covers them.
+        viewModelScope.launch {
+            repository.observeLibraryStatuses()
+                .map { it.keys }
+                .distinctUntilChanged()
+                .collect { repository.refreshLibraryAvailability() }
+        }
         // A series newly added to Watching gets its episode counts straight away.
         viewModelScope.launch {
             repository.observeLibrary(Status.WATCHING)
@@ -95,7 +108,10 @@ class LibraryViewModel @Inject constructor(
                 .groupingBy { it }.eachCount().entries
                 .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { languageName(it.key) })
                 .map { it.key }
+            val availableProviders = providersFor(typed, library.availability)
+            val providerIds = availableProviders.map { it.id }.toSet()
             val filter = controls.filter.copy(
+                providers = controls.filter.providers.intersect(providerIds),
                 genres = controls.filter.genres.filterTo(mutableSetOf()) { it in availableGenres },
                 decade = controls.filter.decade?.takeIf { it in availableDecades },
                 language = controls.filter.language?.takeIf { it in availableLanguages },
@@ -120,7 +136,8 @@ class LibraryViewModel @Inject constructor(
                 ascending = ascending,
                 featured = recentlyWatched(library.watched, FEATURED_COUNT),
                 shows = library.shows,
-                grid = filterAndSort(source, filter, controls.query, sort, ascending),
+                grid = filterAndSort(source, filter, controls.query, sort, ascending, library.availability),
+                availableProviders = availableProviders,
                 tabTotal = source.size,
                 profile = profile,
                 isLoading = false,
@@ -154,6 +171,13 @@ class LibraryViewModel @Inject constructor(
         controls.update { it.copy(filter = it.filter.copy(language = language)) }
     }
 
+    fun toggleProvider(id: Int) {
+        controls.update {
+            val providers = if (id in it.filter.providers) it.filter.providers - id else it.filter.providers + id
+            it.copy(filter = it.filter.copy(providers = providers))
+        }
+    }
+
     fun clearFilters() {
         controls.update { it.copy(filter = LibraryFilter()) }
     }
@@ -174,9 +198,10 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { repository.updateStatus(entryId, status) }
     }
 
-    /** Called when the screen comes to the front. Only shows older than a day are fetched. */
-    fun refreshShows() {
+    /** Called when the screen comes to the front. Only out-of-date answers are fetched again. */
+    fun refresh() {
         viewModelScope.launch { repository.refreshWatchingShows() }
+        viewModelScope.launch { repository.refreshLibraryAvailability() }
     }
 
     fun removeEntry(entryId: Long) {

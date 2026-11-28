@@ -1,5 +1,7 @@
 package com.mohdk.watched.di
 
+import com.mohdk.watched.data.region.DeviceRegionProvider
+import com.mohdk.watched.data.region.RegionProvider
 import com.mohdk.watched.data.repo.MovieRepository
 import com.mohdk.watched.data.repo.MovieRepositoryImpl
 import dagger.Binds
@@ -14,4 +16,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindMovieRepository(impl: MovieRepositoryImpl): MovieRepository
+
+    @Binds
+    abstract fun bindRegionProvider(impl: DeviceRegionProvider): RegionProvider
 }

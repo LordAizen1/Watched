@@ -3,14 +3,22 @@ package com.mohdk.watched.data.repo
 import com.mohdk.watched.data.local.MovieSnapshotEntity
 import com.mohdk.watched.data.local.ShowInfoEntity
 import com.mohdk.watched.data.local.UserMovieView
+import com.mohdk.watched.data.local.WatchProvidersEntity
 import com.mohdk.watched.data.remote.TmdbDetailDto
+import com.mohdk.watched.data.remote.TmdbProviderDto
+import com.mohdk.watched.data.remote.TmdbRegionProvidersDto
 import com.mohdk.watched.domain.model.EpisodeRef
+import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.Movie
 import com.mohdk.watched.domain.model.Progress
 import com.mohdk.watched.domain.model.Season
 import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.UserMovie
+import com.mohdk.watched.domain.model.WatchAvailability
+import com.mohdk.watched.domain.model.WatchProvider
+import com.mohdk.watched.domain.providers.dropProviderVariants
 import java.time.LocalDate
+import kotlinx.serialization.json.Json
 
 fun Movie.toSnapshot(cachedAt: Long): MovieSnapshotEntity = MovieSnapshotEntity(
     tmdbId = tmdbId,
@@ -101,3 +109,35 @@ private fun decodeSeasons(value: String): List<Season> =
 // TMDB sends dates as "2026-12-04", and an empty string or nothing when it has none.
 private fun parseDate(value: String?): LocalDate? =
     value?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+private val providerJson = Json { ignoreUnknownKeys = true }
+
+fun TmdbRegionProvidersDto.toEntity(key: MediaKey, region: String, fetchedAt: Long) = WatchProvidersEntity(
+    tmdbId = key.tmdbId,
+    mediaType = key.mediaType,
+    region = region,
+    data = providerJson.encodeToString(TmdbRegionProvidersDto.serializer(), this),
+    fetchedAt = fetchedAt,
+)
+
+fun WatchProvidersEntity.toAvailability(): WatchAvailability {
+    // A row written by an older build that no longer parses just reads as "nothing listed".
+    val dto = runCatching { providerJson.decodeFromString(TmdbRegionProvidersDto.serializer(), data) }
+        .getOrDefault(TmdbRegionProvidersDto())
+    return WatchAvailability(
+        region = region,
+        stream = dto.flatrate.toProviders(),
+        // "Free" and "free with ads" are one group to the person watching.
+        free = (dto.free + dto.ads).toProviders(),
+        rent = dto.rent.toProviders(),
+        buy = dto.buy.toProviders(),
+        link = dto.link,
+    )
+}
+
+private fun List<TmdbProviderDto>.toProviders(): List<WatchProvider> =
+    dropProviderVariants(
+        sortedBy { it.priority }
+            .distinctBy { it.id }
+            .map { WatchProvider(it.id, it.name, it.logoPath) },
+    )

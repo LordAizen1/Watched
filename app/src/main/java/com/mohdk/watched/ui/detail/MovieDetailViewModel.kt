@@ -10,10 +10,13 @@ import com.mohdk.watched.domain.model.Progress
 import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
+import com.mohdk.watched.domain.model.WatchAvailability
 import com.mohdk.watched.ui.nav.Routes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -43,7 +46,21 @@ class MovieDetailViewModel @Inject constructor(
             .map { shows -> if (key.mediaType == MediaType.TV) shows[key.tmdbId] else null }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Where to watch this title here, or null until it has been looked up. */
+    val availability: StateFlow<WatchAvailability?> =
+        repository.observeAvailability()
+            .map { it[key] }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val checking = MutableStateFlow(true)
+    /** True while the first lookup is running, to tell "still checking" from "could not check". */
+    val checkingAvailability: StateFlow<Boolean> = checking.asStateFlow()
+
     init {
+        viewModelScope.launch {
+            repository.refreshAvailability(key)
+            checking.value = false
+        }
         // Fetch episode facts as soon as a series is (or becomes) one you are watching.
         if (key.mediaType == MediaType.TV) {
             viewModelScope.launch {

@@ -1,12 +1,15 @@
 package com.mohdk.watched.ui.library
 
+import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.UserMovie
+import com.mohdk.watched.domain.model.WatchAvailability
+import com.mohdk.watched.domain.model.WatchProvider
 
 /** Decade a release year falls in, e.g. 1994 -> 1990. */
 fun decadeOf(year: Int): Int = year / 10 * 10
 
 /**
- * Apply the media type, genre, decade and language filters, the title query, and the sort order to a library
+ * Apply the media type, genre, decade, language and service filters, the title query, and the sort order to a library
  * list. Pure, so the LibraryViewModel just calls it and it can be unit tested on its own.
  */
 fun filterAndSort(
@@ -15,10 +18,12 @@ fun filterAndSort(
     query: String,
     sort: SortOrder,
     ascending: Boolean = sort.defaultAscending,
+    availability: Map<MediaKey, WatchAvailability> = emptyMap(),
 ): List<UserMovie> {
     val q = query.trim()
     return source
         .filter { matchesFilter(it, filter) }
+        .filter { matchesProviders(it, filter.providers, availability) }
         .filter { q.isBlank() || it.movie.title.contains(q, ignoreCase = true) }
         .sortedWith(comparatorFor(sort, ascending))
 }
@@ -30,6 +35,20 @@ private fun matchesFilter(item: UserMovie, filter: LibraryFilter): Boolean {
     if (filter.language != null && item.movie.language != filter.language) return false
     return true
 }
+
+private fun matchesProviders(
+    item: UserMovie,
+    wanted: Set<Int>,
+    availability: Map<MediaKey, WatchAvailability>,
+): Boolean = wanted.isEmpty() || availability[item.movie.key]?.included.orEmpty().any { it.id in wanted }
+
+/** The services that include any of [items], most titles first, then by name. */
+fun providersFor(items: List<UserMovie>, availability: Map<MediaKey, WatchAvailability>): List<WatchProvider> =
+    items.flatMap { availability[it.movie.key]?.included.orEmpty() }
+        .groupBy { it.id }
+        .values
+        .sortedWith(compareByDescending<List<WatchProvider>> { it.size }.thenBy { it.first().name.lowercase() })
+        .map { it.first() }
 
 /**
  * Sort comparator for each [SortOrder] in the given direction. Titles with nothing to sort on

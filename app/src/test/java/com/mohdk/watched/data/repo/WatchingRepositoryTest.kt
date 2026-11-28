@@ -3,6 +3,7 @@ package com.mohdk.watched.data.repo
 import com.mohdk.watched.data.local.FakeMovieSnapshotDao
 import com.mohdk.watched.data.local.FakeShowInfoDao
 import com.mohdk.watched.data.local.FakeUserEntryDao
+import com.mohdk.watched.data.local.FakeWatchProvidersDao
 import com.mohdk.watched.data.remote.FakeTmdbApi
 import com.mohdk.watched.data.remote.TmdbDetailDto
 import com.mohdk.watched.data.remote.TmdbEpisodeDto
@@ -36,7 +37,7 @@ class WatchingRepositoryTest {
         showDao = FakeShowInfoDao()
         api = FakeTmdbApi()
         api.onDetails = { id -> twoSeasonShow(id) }
-        repo = MovieRepositoryImpl(api, snapshotDao, entryDao, showDao)
+        repo = MovieRepositoryImpl(api, snapshotDao, entryDao, showDao, FakeWatchProvidersDao()) { "IN" }
     }
 
     private fun show(id: Int = 1) =

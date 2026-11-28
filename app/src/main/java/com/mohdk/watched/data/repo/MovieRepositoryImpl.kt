@@ -4,7 +4,10 @@ import com.mohdk.watched.data.local.MovieSnapshotDao
 import com.mohdk.watched.data.local.ShowInfoDao
 import com.mohdk.watched.data.local.UserEntryDao
 import com.mohdk.watched.data.local.UserEntryEntity
+import com.mohdk.watched.data.local.WatchProvidersDao
+import com.mohdk.watched.data.region.RegionProvider
 import com.mohdk.watched.data.remote.TmdbApi
+import com.mohdk.watched.data.remote.TmdbRegionProvidersDto
 import com.mohdk.watched.data.remote.toMovie
 import com.mohdk.watched.domain.model.MediaKey
 import com.mohdk.watched.domain.model.MediaType
@@ -14,9 +17,11 @@ import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
+import com.mohdk.watched.domain.model.WatchAvailability
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,6 +34,7 @@ import javax.inject.Singleton
 
 private const val POPULAR_TTL_MS = 30 * 60 * 1000L
 private const val SHOW_TTL_MS = 24 * 60 * 60 * 1000L
+private const val PROVIDERS_TTL_MS = 3 * 24 * 60 * 60 * 1000L
 
 /**
  * The real source of truth. Search and trending hit TMDB (movies and shows together); the
@@ -41,7 +47,12 @@ class MovieRepositoryImpl @Inject constructor(
     private val snapshotDao: MovieSnapshotDao,
     private val entryDao: UserEntryDao,
     private val showDao: ShowInfoDao,
+    private val providersDao: WatchProvidersDao,
+    private val regionProvider: RegionProvider,
 ) : MovieRepository {
+
+    // Held per title, so opening a detail screen never waits for the whole library to finish.
+    private val providersMutex = Mutex()
 
     // One refresh at a time, so two screens asking together do not fetch the same show twice.
     private val showMutex = Mutex()
@@ -198,6 +209,44 @@ class MovieRepositoryImpl @Inject constructor(
                 return // Offline: leave the rest for next time.
             }
             snapshotDao.updateLanguage(snapshot.tmdbId, snapshot.mediaType, language)
+        }
+    }
+
+    override fun observeAvailability(): Flow<Map<MediaKey, WatchAvailability>> =
+        providersDao.observeAll().map { rows ->
+            val region = regionProvider.region()
+            rows.filter { it.region == region }
+                .associate { MediaKey(it.tmdbId, it.mediaType) to it.toAvailability() }
+        }
+
+    override suspend fun refreshAvailability(key: MediaKey): Boolean = providersMutex.withLock {
+        val region = regionProvider.region()
+        val now = System.currentTimeMillis()
+        val cached = providersDao.get(key.tmdbId, key.mediaType)
+        if (cached != null && cached.region == region && now - cached.fetchedAt < PROVIDERS_TTL_MS) {
+            return@withLock true
+        }
+        try {
+            val response = when (key.mediaType) {
+                MediaType.MOVIE -> tmdbApi.movieProviders(key.tmdbId)
+                MediaType.TV -> tmdbApi.tvProviders(key.tmdbId)
+            }
+            // A country with no entry means nothing is listed there, which is worth caching too.
+            val here = response.results[region] ?: TmdbRegionProvidersDto()
+            providersDao.upsert(here.toEntity(key, region, now))
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: HttpException) {
+            true // Keep the cached copy; the next refresh tries again.
+        } catch (e: IOException) {
+            false
+        }
+    }
+
+    override suspend fun refreshLibraryAvailability() {
+        for (entry in entryDao.observeStatuses().first()) {
+            if (!refreshAvailability(MediaKey(entry.tmdbId, entry.mediaType))) return
         }
     }
 

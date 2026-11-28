@@ -31,10 +31,11 @@ import androidx.compose.ui.unit.dp
 import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.languageName
 import com.mohdk.watched.ui.components.GenreChip
+import com.mohdk.watched.ui.components.ProviderChip
 
 /**
- * Panel holding every list control in one place: media type, sort (with direction), genres (pick
- * several) and decade. Changes apply to the grid straight away, so the main button is just "show
+ * Panel holding every list control in one place: media type, sort (with direction), streaming
+ * service, genres (pick several), language and decade. Changes apply to the grid straight away, so the main button is just "show
  * the results" with a live count.
  *
  * This is a plain panel the screen slides in over the list, not a Material bottom sheet. A bottom
@@ -51,6 +52,7 @@ fun LibraryFilterPanel(
     onToggleGenre: (String) -> Unit,
     onDecade: (Int?) -> Unit,
     onLanguage: (String?) -> Unit,
+    onToggleProvider: (Int) -> Unit,
     onSort: (SortOrder) -> Unit,
     onAscending: (Boolean) -> Unit,
     onClear: () -> Unit,
@@ -116,6 +118,25 @@ fun LibraryFilterPanel(
                             label = ui.sort.directionLabel(ascending = true),
                             selected = ui.ascending,
                             onClick = { onAscending(true) },
+                        )
+                    }
+                }
+
+                if (ui.availableProviders.isNotEmpty()) {
+                    PanelSection("Streaming on") {
+                        ChipFlow {
+                            ui.availableProviders.forEach { provider ->
+                                ProviderChip(
+                                    provider = provider,
+                                    selected = provider.id in ui.filter.providers,
+                                    onClick = { onToggleProvider(provider.id) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = "Included with the service or free. Data from JustWatch.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

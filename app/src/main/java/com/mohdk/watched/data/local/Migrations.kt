@@ -100,3 +100,18 @@ val MIGRATION_5_6 = object : Migration(5, 6) {
         )
     }
 }
+
+/** v6 -> v7: create the `watch_providers` cache. Nothing existing changes. */
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `watch_providers` (" +
+                "`tmdbId` INTEGER NOT NULL, " +
+                "`mediaType` TEXT NOT NULL, " +
+                "`region` TEXT NOT NULL, " +
+                "`data` TEXT NOT NULL, " +
+                "`fetchedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`tmdbId`, `mediaType`))"
+        )
+    }
+}

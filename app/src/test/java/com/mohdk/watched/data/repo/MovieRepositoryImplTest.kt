@@ -3,6 +3,7 @@ package com.mohdk.watched.data.repo
 import com.mohdk.watched.data.local.FakeMovieSnapshotDao
 import com.mohdk.watched.data.local.FakeShowInfoDao
 import com.mohdk.watched.data.local.FakeUserEntryDao
+import com.mohdk.watched.data.local.FakeWatchProvidersDao
 import com.mohdk.watched.data.local.UserEntryEntity
 import com.mohdk.watched.data.remote.FakeTmdbApi
 import com.mohdk.watched.data.remote.TmdbDetailDto
@@ -37,7 +38,7 @@ class MovieRepositoryImplTest {
         entryDao = FakeUserEntryDao(snapshotDao)
         api = FakeTmdbApi()
         showDao = FakeShowInfoDao()
-        repo = MovieRepositoryImpl(api, snapshotDao, entryDao, showDao)
+        repo = MovieRepositoryImpl(api, snapshotDao, entryDao, showDao, FakeWatchProvidersDao()) { "IN" }
     }
 
     private fun movie(id: Int = 1, type: MediaType = MediaType.MOVIE) = Movie(

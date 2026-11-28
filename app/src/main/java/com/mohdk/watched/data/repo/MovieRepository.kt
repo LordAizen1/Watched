@@ -8,6 +8,7 @@ import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
 import com.mohdk.watched.domain.model.UserMovie
+import com.mohdk.watched.domain.model.WatchAvailability
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -77,6 +78,18 @@ interface MovieRepository {
      * on every launch: it only touches titles still missing one, and stops quietly when offline.
      */
     suspend fun fillMissingLanguages()
+
+    /** Cached "where to watch" for every title we have it for, in the device's country. */
+    fun observeAvailability(): Flow<Map<MediaKey, WatchAvailability>>
+
+    /**
+     * Fetch where one title can be watched if that is missing, a few days old, or for another
+     * country. Returns false when there is no network.
+     */
+    suspend fun refreshAvailability(key: MediaKey): Boolean
+
+    /** [refreshAvailability] for every logged title, stopping at the first sign of being offline. */
+    suspend fun refreshLibraryAvailability()
 
     /** Delete an entry from the library. */
     suspend fun removeFromLibrary(entryId: Long)

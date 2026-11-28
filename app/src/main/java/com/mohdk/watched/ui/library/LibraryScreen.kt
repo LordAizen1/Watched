@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -72,6 +73,7 @@ import com.mohdk.watched.domain.model.MediaType
 import com.mohdk.watched.domain.model.Profile
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
+import com.mohdk.watched.domain.model.WatchProvider
 import com.mohdk.watched.domain.model.languageName
 import com.mohdk.watched.ui.components.EmphasisText
 import com.mohdk.watched.ui.components.EmptyState
@@ -80,6 +82,7 @@ import com.mohdk.watched.ui.components.PageDots
 import com.mohdk.watched.ui.components.PosterCard
 import com.mohdk.watched.ui.components.PosterCardSkeleton
 import com.mohdk.watched.ui.components.ProfileAvatar
+import com.mohdk.watched.ui.components.ProviderLogo
 import com.mohdk.watched.ui.components.SearchField
 import com.mohdk.watched.ui.components.SegmentedToggle
 import com.mohdk.watched.ui.components.statusOptions
@@ -113,9 +116,9 @@ fun LibraryScreen(
     var pendingRemove by remember { mutableStateOf<UserMovie?>(null) }
     var contextTarget by remember { mutableStateOf<Pair<UserMovie, Rect>?>(null) }
     var showFilters by remember { mutableStateOf(false) }
-    // Picks up newly aired episodes when the app comes back to the front.
+    // Picks up newly aired episodes and service changes when the app comes back to the front.
     LifecycleResumeEffect(Unit) {
-        viewModel.refreshShows()
+        viewModel.refresh()
         onPauseOrDispose { }
     }
     val gridBlur by animateDpAsState(
@@ -160,6 +163,7 @@ fun LibraryScreen(
                     onRemoveGenre = viewModel::toggleGenre,
                     onRemoveDecade = { viewModel.setDecade(null) },
                     onRemoveLanguage = { viewModel.setLanguage(null) },
+                    onRemoveProvider = viewModel::toggleProvider,
                 )
             }
 
@@ -260,6 +264,7 @@ fun LibraryScreen(
                 onToggleGenre = viewModel::toggleGenre,
                 onDecade = viewModel::setDecade,
                 onLanguage = viewModel::setLanguage,
+                onToggleProvider = viewModel::toggleProvider,
                 onSort = viewModel::selectSort,
                 onAscending = viewModel::setAscending,
                 onClear = viewModel::clearFilters,
@@ -367,6 +372,7 @@ private fun LibraryControls(
     onRemoveGenre: (String) -> Unit,
     onRemoveDecade: () -> Unit,
     onRemoveLanguage: () -> Unit,
+    onRemoveProvider: (Int) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -405,6 +411,7 @@ private fun LibraryControls(
                 onRemoveGenre = onRemoveGenre,
                 onRemoveDecade = onRemoveDecade,
                 onRemoveLanguage = onRemoveLanguage,
+                onRemoveProvider = onRemoveProvider,
             )
         }
     }
@@ -460,6 +467,7 @@ private fun QuickRow(
     onRemoveGenre: (String) -> Unit,
     onRemoveDecade: () -> Unit,
     onRemoveLanguage: () -> Unit,
+    onRemoveProvider: (Int) -> Unit,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
@@ -482,6 +490,16 @@ private fun QuickRow(
                         onRemove = onRemoveType,
                     )
                 }
+            }
+            items(
+                ui.availableProviders.filter { it.id in ui.filter.providers },
+                key = { "provider-${it.id}" },
+            ) { provider ->
+                ActiveFilterChip(
+                    label = provider.name,
+                    onRemove = { onRemoveProvider(provider.id) },
+                    logo = provider,
+                )
             }
             items(ui.filter.genres.sorted(), key = { "genre-$it" }) { genre ->
                 ActiveFilterChip(label = genre, onRemove = { onRemoveGenre(genre) })
@@ -564,7 +582,7 @@ private fun SortChip(
 }
 
 @Composable
-private fun ActiveFilterChip(label: String, onRemove: () -> Unit) {
+private fun ActiveFilterChip(label: String, onRemove: () -> Unit, logo: WatchProvider? = null) {
     val colors = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.clickable(onClick = onRemove),
@@ -572,9 +590,17 @@ private fun ActiveFilterChip(label: String, onRemove: () -> Unit) {
         color = colors.primary,
     ) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+            modifier = Modifier.padding(
+                start = if (logo != null) 8.dp else 14.dp,
+                end = 8.dp,
+                top = 7.dp,
+                bottom = 7.dp,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Small enough not to make this chip taller than the ones beside it.
+            logo?.let { ProviderLogo(provider = it, size = 18.dp) }
+            if (logo != null) Spacer(Modifier.width(6.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,

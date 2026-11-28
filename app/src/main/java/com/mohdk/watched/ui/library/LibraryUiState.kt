@@ -5,6 +5,7 @@ import com.mohdk.watched.domain.model.Profile
 import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.UserMovie
+import com.mohdk.watched.domain.model.WatchProvider
 
 /**
  * How the grid can be ordered. [defaultAscending] is the direction people expect first: newest
@@ -37,10 +38,12 @@ data class LibraryFilter(
     val decade: Int? = null,
     // Original language code ("hi", "ko"), or null for any language.
     val language: String? = null,
+    // Service ids. A title passes if it is included on any one of them.
+    val providers: Set<Int> = emptySet(),
 ) {
     val activeCount: Int
         get() = (if (type != null) 1 else 0) + genres.size + (if (decade != null) 1 else 0) +
-            (if (language != null) 1 else 0)
+            (if (language != null) 1 else 0) + providers.size
     val isActive: Boolean get() = activeCount > 0
 }
 
@@ -53,6 +56,8 @@ data class LibraryUiState(
     val availableDecades: List<Int> = emptyList(),
     // Language codes present in the tab, most common first.
     val availableLanguages: List<String> = emptyList(),
+    // Streaming services carrying titles in the tab, the most useful first.
+    val availableProviders: List<WatchProvider> = emptyList(),
     val sort: SortOrder = SortOrder.DATE_ADDED,
     val ascending: Boolean = SortOrder.DATE_ADDED.defaultAscending,
     // The last few titles watched, shown in the carousel on the Watched tab.

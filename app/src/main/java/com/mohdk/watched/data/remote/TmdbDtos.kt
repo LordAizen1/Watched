@@ -73,3 +73,27 @@ fun TmdbMediaDto.toMovie(type: MediaType): Movie {
         language = originalLanguage?.ifBlank { null },
     )
 }
+
+/** "Where to watch" for one title, keyed by country code. TMDB sources this from JustWatch. */
+@Serializable
+data class TmdbProvidersResponseDto(
+    val results: Map<String, TmdbRegionProvidersDto> = emptyMap(),
+)
+
+@Serializable
+data class TmdbRegionProvidersDto(
+    val link: String? = null,
+    val flatrate: List<TmdbProviderDto> = emptyList(),
+    val free: List<TmdbProviderDto> = emptyList(),
+    val ads: List<TmdbProviderDto> = emptyList(),
+    val rent: List<TmdbProviderDto> = emptyList(),
+    val buy: List<TmdbProviderDto> = emptyList(),
+)
+
+@Serializable
+data class TmdbProviderDto(
+    @SerialName("provider_id") val id: Int,
+    @SerialName("provider_name") val name: String = "",
+    @SerialName("logo_path") val logoPath: String? = null,
+    @SerialName("display_priority") val priority: Int = 0,
+)

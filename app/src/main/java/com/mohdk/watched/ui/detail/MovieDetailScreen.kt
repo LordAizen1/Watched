@@ -47,6 +47,7 @@ import com.mohdk.watched.domain.model.Progress
 import com.mohdk.watched.domain.model.ShowInfo
 import com.mohdk.watched.domain.model.Status
 import com.mohdk.watched.domain.model.TitleDetail
+import com.mohdk.watched.domain.model.WatchAvailability
 import com.mohdk.watched.ui.components.MoviePoster
 import com.mohdk.watched.ui.components.SegmentedToggle
 import com.mohdk.watched.ui.components.listName
@@ -62,6 +63,8 @@ fun MovieDetailScreen(
 ) {
     val detail by viewModel.title.collectAsStateWithLifecycle()
     val show by viewModel.show.collectAsStateWithLifecycle()
+    val availability by viewModel.availability.collectAsStateWithLifecycle()
+    val checkingAvailability by viewModel.checkingAvailability.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
     var showRemoveConfirm by remember { mutableStateOf(false) }
 
@@ -108,6 +111,8 @@ fun MovieDetailScreen(
             DetailContent(
                 detail = current,
                 show = show,
+                availability = availability,
+                checkingAvailability = checkingAvailability,
                 onSetProgress = viewModel::setProgress,
                 onMoveStatus = viewModel::moveStatus,
                 onRemove = { showRemoveConfirm = true },
@@ -144,6 +149,8 @@ fun MovieDetailScreen(
 private fun DetailContent(
     detail: TitleDetail,
     show: ShowInfo?,
+    availability: WatchAvailability?,
+    checkingAvailability: Boolean,
     onSetProgress: (Progress) -> Unit,
     onMoveStatus: (Status) -> Unit,
     onRemove: () -> Unit,
@@ -234,6 +241,8 @@ private fun DetailContent(
                 )
             }
         }
+
+        WhereToWatchSection(availability = availability, checking = checkingAvailability)
 
         movie.synopsis?.let {
             Section(title = "Overview") {

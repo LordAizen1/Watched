@@ -10,6 +10,19 @@ class FakeTmdbApi : TmdbApi {
     var onDetails: (id: Int) -> TmdbDetailDto = { TmdbDetailDto(it, "en") }
     val detailCalls = mutableListOf<Int>()
 
+    var onProviders: (id: Int) -> TmdbProvidersResponseDto = { TmdbProvidersResponseDto() }
+    val providerCalls = mutableListOf<Int>()
+
+    override suspend fun movieProviders(id: Int): TmdbProvidersResponseDto {
+        providerCalls += id
+        return onProviders(id)
+    }
+
+    override suspend fun tvProviders(id: Int): TmdbProvidersResponseDto {
+        providerCalls += id
+        return onProviders(id)
+    }
+
     override suspend fun searchMovies(query: String, page: Int) = TmdbSearchResponseDto()
     override suspend fun searchTv(query: String, page: Int) = TmdbSearchResponseDto()
     override suspend fun popularMovies(page: Int) = TmdbSearchResponseDto()
