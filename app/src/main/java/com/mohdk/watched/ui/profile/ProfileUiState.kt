@@ -7,4 +7,8 @@ data class ProfileUiState(
     val watchedCount: Int = 0,
     val watchlistCount: Int = 0,
     val thisYearCount: Int = 0,
+    // True while a backup is being written or read.
+    val backupBusy: Boolean = false,
+    // Outcome of the last export or import.
+    val backupMessage: String? = null,
 )

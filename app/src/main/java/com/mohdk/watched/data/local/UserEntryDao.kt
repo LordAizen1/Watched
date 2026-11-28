@@ -72,6 +72,9 @@ interface UserEntryDao {
     @Query("SELECT tmdbId FROM user_entries WHERE status = 'WATCHING' AND mediaType = 'TV'")
     suspend fun getWatchingShowIds(): List<Int>
 
+    @Query("SELECT * FROM user_entries ORDER BY id")
+    suspend fun getAll(): List<UserEntryEntity>
+
     @Query("DELETE FROM user_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
 }

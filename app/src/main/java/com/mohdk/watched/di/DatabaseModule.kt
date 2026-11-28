@@ -2,6 +2,8 @@ package com.mohdk.watched.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.withTransaction
+import com.mohdk.watched.data.local.TransactionRunner
 import com.mohdk.watched.data.local.MIGRATION_2_3
 import com.mohdk.watched.data.local.MIGRATION_3_4
 import com.mohdk.watched.data.local.MIGRATION_4_5
@@ -38,6 +40,13 @@ object DatabaseModule {
 
     @Provides
     fun provideMovieSnapshotDao(db: WatchedDatabase): MovieSnapshotDao = db.movieSnapshotDao()
+
+    @Provides
+    fun provideTransactionRunner(db: WatchedDatabase): TransactionRunner = object : TransactionRunner {
+        override suspend fun run(block: suspend () -> Unit) {
+            db.withTransaction { block() }
+        }
+    }
 
     @Provides
     fun provideWatchProvidersDao(db: WatchedDatabase): WatchProvidersDao = db.watchProvidersDao()

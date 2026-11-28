@@ -14,6 +14,13 @@
 .cxx
 local.properties
 
+# Firebase config (contains project API keys), kept out of git like local.properties
+/app/google-services.json
+
+# Signing keys must never be committed
+*.jks
+*.keystore
+
 # Claude Code session artifacts
 .claude/
 

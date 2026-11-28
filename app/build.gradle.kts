@@ -10,10 +10,15 @@ plugins {
 
 // TMDB API key stays out of git. Read it from local.properties (gitignored) and expose
 // via BuildConfig. Empty string fallback so the project still configures without a key.
-val tmdbApiKey: String = Properties().apply {
+val localProperties = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
-}.getProperty("TMDB_API_KEY", "")
+}
+val tmdbApiKey: String = localProperties.getProperty("TMDB_API_KEY", "")
+
+// Release signing details also live in local.properties. Without them (CI, a fresh clone) the
+// release build still compiles, it is just left unsigned.
+val releaseStoreFile: String? = localProperties.getProperty("RELEASE_STORE_FILE")
 
 android {
     namespace = "com.mohdk.watched"
@@ -35,8 +40,20 @@ android {
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbApiKey\"")
     }
 
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             optimization {
                 enable = false
             }

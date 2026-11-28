@@ -58,6 +58,8 @@ class FakeUserEntryDao(private val snapshotDao: FakeMovieSnapshotDao) : UserEntr
     override suspend fun getWatchingShowIds(): List<Int> =
         entries.value.filter { it.status == Status.WATCHING && it.mediaType == MediaType.TV }.map { it.tmdbId }
 
+    override suspend fun getAll(): List<UserEntryEntity> = entries.value.sortedBy { it.id }
+
     override suspend fun deleteById(id: Long) {
         entries.value = entries.value.filterNot { it.id == id }
     }

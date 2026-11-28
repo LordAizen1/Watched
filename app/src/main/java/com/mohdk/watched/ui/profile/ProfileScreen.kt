@@ -143,6 +143,13 @@ fun ProfileScreen(
                 StatCard("This year", ui.thisYearCount, Modifier.weight(1f))
             }
 
+            BackupSection(
+                busy = ui.backupBusy,
+                message = ui.backupMessage,
+                onExport = viewModel::exportBackup,
+                onImport = viewModel::importBackup,
+            )
+
             AboutSection()
         }
     }
